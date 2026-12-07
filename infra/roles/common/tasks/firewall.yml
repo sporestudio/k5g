@@ -1,5 +1,5 @@
 ---
-- name: Check if ufw is installed
+- name: Install ufw
   ansible.builtin.apt:
     name: ufw
     state: present
@@ -30,11 +30,13 @@
         port: '10250'
         proto: tcp
 
-    - name: Allow NodePort Range
+    # NodePort services can be TCP or UDP (SIP in Phase 2 uses UDP).
+    - name: Allow NodePort range
       community.general.ufw:
         rule: allow
         port: '30000:32767'
-        proto: udp
+        proto: "{{ item }}"
+      loop: [tcp, udp]
 
     - name: Enable ufw
       community.general.ufw:

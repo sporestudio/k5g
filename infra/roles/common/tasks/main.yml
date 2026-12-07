@@ -17,7 +17,12 @@
 
 - name: Apply sysctl parameters
   ansible.builtin.import_tasks: sysctl.yml
-  tags: [common, systemctl]
+  tags: [common, sysctl]
+
+- name: Disable swap
+  when: common_disable_swap | bool
+  tags: [common, swap]
+  ansible.builtin.import_tasks: swap.yml
 
 - name: Enable ufw with k8s rules
   ansible.builtin.import_tasks: firewall.yml

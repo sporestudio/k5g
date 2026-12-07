@@ -5,13 +5,10 @@
     state: present
   loop: "{{ common_kernel_modules }}"
 
-- name: Make modules persistant
+- name: Make kernel modules persistent across reboots
   ansible.builtin.copy:
     dest: "{{ common_modules_load_path }}"
-    content: |
-      {% for module in common_kernel_modules %}
-        {{ module }}
-      {% endfor %}
+    content: "{{ common_kernel_modules | join('\n') }}\n"
     owner: root
     group: root
     mode: '0644'
