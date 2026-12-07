@@ -1,0 +1,67 @@
+---
+# kubectl is not idempotent by itself, so every apply below runs only when
+# its input changed (new download / new render) or the object is missing.
+# This keeps a second run at changed=0.
+
+- name: Create Calico manifests directory
+  ansible.builtin.file:
+    path: "{{ control_plane_calico_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Download Calico operator manifests
+  ansible.builtin.get_url:
+    url: "{{ control_plane_calico_manifests_url }}/{{ item }}"
+    dest: "{{ control_plane_calico_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop: "{{ control_plane_calico_manifests }}"
+  register: control_plane_calico_downloads
+
+- name: Check whether the Tigera operator is deployed
+  ansible.builtin.command: "{{ control_plane_kubectl }} get deployment tigera-operator -n tigera-operator"
+  register: control_plane_tigera_operator
+  changed_when: false
+  failed_when: false
+
+# Server-side apply: the CRD bundle is too large for client-side apply (its
+# last-applied-configuration annotation exceeds the 256 KiB limit).
+- name: Apply Calico CRDs and Tigera operator
+  when: control_plane_calico_downloads.changed or control_plane_tigera_operator.rc != 0
+  ansible.builtin.command: >-
+    {{ control_plane_kubectl }} apply --server-side --force-conflicts
+    {% for manifest in control_plane_calico_manifests %} -f {{ control_plane_calico_dir }}/{{ manifest }}{% endfor %}
+  changed_when: true
+
+# Applying an Installation before its CRD is Established fails with
+# "no matches for kind Installation".
+- name: Wait for the Installation CRD to be established
+  ansible.builtin.command: >-
+    {{ control_plane_kubectl }} wait --for=condition=Established
+    crd/installations.operator.tigera.io --timeout=120s
+  changed_when: false
+
+- name: Render Calico Installation resource
+  ansible.builtin.template:
+    src: calico-installation.yaml.j2
+    dest: "{{ control_plane_calico_installation_path }}"
+    owner: root
+    group: root
+    mode: '0644'
+  register: control_plane_calico_installation
+
+- name: Check whether the Calico Installation exists
+  ansible.builtin.command: "{{ control_plane_kubectl }} get installation default"
+  register: control_plane_calico_installation_present
+  changed_when: false
+  failed_when: false
+
+- name: Apply Calico Installation resource
+  when: control_plane_calico_installation.changed or control_plane_calico_installation_present.rc != 0
+  ansible.builtin.command: >-
+    {{ control_plane_kubectl }} apply --server-side --force-conflicts
+    -f {{ control_plane_calico_installation_path }}
+  changed_when: true
