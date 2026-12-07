@@ -1,0 +1,13 @@
+---
+# kubelet refuses to start while swap is active (failSwapOn: true by default).
+# Two steps are needed: turn swap off now, and stop it coming back on reboot.
+- name: Disable swap on the running system
+  when: ansible_facts['swaptotal_mb'] | int > 0
+  ansible.builtin.command: swapoff -a
+  changed_when: true
+
+- name: Comment out swap entries in fstab
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#\s]\S*\s+\S+\s+swap\s+.*)$'
+    replace: '# \1'

@@ -1,0 +1,56 @@
+---
+# ========================== #
+# Versions                   #
+# ========================== #
+
+# containerd.io package version to install.
+# Empty = latest version available in the Docker repo.
+# To pin: full apt version string, e.g. "2.4.2-4~ubuntu.22.04~jammy"
+# (list them with `apt-cache madison containerd.io`).
+# The config template uses format v3, so this role requires containerd >= 2.0.
+containerd_version: ""
+
+# ========================== #
+# Runtime config             #
+# ========================== #
+
+# Use the systemd cgroup driver for runc. Must match kubelet's cgroupDriver
+# (systemd, the kubeadm default). If they disagree, the node ends up with two
+# cgroup managers and pods get killed or restarted under memory pressure.
+# Values: true | false. Only change it if you know what you are doing.
+containerd_systemd_cgroup: true
+
+# "pause" image used as the sandbox (infra container) of every pod.
+# Keep it aligned with the version kubeadm expects for your Kubernetes
+# release (`kubeadm config images list`), otherwise kubeadm warns and
+# containerd pulls a second pause image. K8s 1.37 -> pause:3.10.2.
+containerd_sandbox_image: "registry.k8s.io/pause:3.10.2"
+
+# containerd log level.
+# Values: trace, debug, info, warn, error, fatal, panic.
+containerd_log_level: "info"
+
+# ========================== #
+# Paths                      #
+# ========================== #
+
+# containerd root directory (images, snapshots, metadata). Persistent.
+containerd_root_dir: "/var/lib/containerd"
+
+# containerd state directory (sockets, runtime state). Volatile (tmpfs).
+containerd_state_dir: "/run/containerd"
+
+# ========================== #
+# Behaviour flags            #
+# ========================== #
+
+# Put containerd.io on apt "hold" so `apt upgrade` (the common role runs a
+# dist-upgrade) does not upgrade the runtime under a running cluster.
+# Upgrades are then explicit: change containerd_version and rerun.
+# Values: true (hold) | false (unhold, let apt upgrade it).
+containerd_pin_package: true
+
+# Force a containerd restart on every run, even with no changes.
+# Useful while debugging; breaks idempotence (always "changed").
+# Values: true | false. Normal use: false.
+containerd_force_restart: false

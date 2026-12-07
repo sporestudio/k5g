@@ -1,0 +1,37 @@
+# {{ ansible_managed }}
+#
+# Only read by `kubeadm init`. Changing this file after the cluster exists
+# has no effect: reconfiguring a live control plane is a manual operation.
+# Reference: https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: InitConfiguration
+localAPIEndpoint:
+  advertiseAddress: "{{ apiserver_advertise_address }}"
+  bindPort: 6443
+nodeRegistration:
+  name: "{{ inventory_hostname }}"
+  criSocket: "unix://{{ container_runtime_socket }}"
+  kubeletExtraArgs:
+    # VirtualBox gives every VM the same NAT address (10.0.2.15) on the
+    # default-route interface. Without this, kubelet registers that IP.
+    - name: node-ip
+      value: "{{ apiserver_advertise_address }}"
+{% if untaint_control_plane | bool %}
+  # Empty list = do not add the control-plane NoSchedule taint, so regular
+  # workloads can run on this single node.
+  taints: []
+{% endif %}
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+# Pinned to the installed kubeadm. If left empty, kubeadm looks up
+# "stable-1" on the Internet and could pick a different version.
+kubernetesVersion: "{{ control_plane_kubeadm_version.stdout }}"
+clusterName: "{{ cluster_name }}"
+networking:
+  podSubnet: "{{ pod_network_cidr }}"
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+# Must match containerd's SystemdCgroup = true.
+cgroupDriver: systemd

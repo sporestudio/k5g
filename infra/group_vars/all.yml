@@ -1,0 +1,36 @@
+---
+# Variables shared by every node and by more than one role.
+# Role-specific knobs live in roles/<role>/defaults/main.yml.
+
+ansible_user: vagrant
+
+# ========================== #
+# System                     #
+# ========================== #
+
+timezone: "Europe/Madrid"
+ntp_servers:
+  - "0.pool.ntp.org"
+  - "1.pool.ntp.org"
+
+# ========================== #
+# Kubernetes                 #
+# ========================== #
+
+# Kubernetes minor version (pkgs.k8s.io repo v<minor>). The latest patch of
+# that minor is installed unless kubernetes_package_version is set.
+# If you change it, review containerd_sandbox_image and the Calico version
+# compatibility in roles/control_plane/defaults/main.yml.
+kubernetes_version: "1.37"
+
+# Cluster name used by kubeadm (appears in the kubeconfig context name).
+cluster_name: "k5g"
+
+# containerd gRPC socket. containerd listens on it, and kubelet (criSocket)
+# and crictl connect to it.
+container_runtime_socket: "/run/containerd/containerd.sock"
+
+# Pod network. Shared by kubeadm (podSubnet) and Calico (IP pool), which
+# must agree. It must not overlap the node network (192.168.56.0/24) nor
+# the service network (kubeadm default 10.96.0.0/12).
+pod_network_cidr: "10.244.0.0/16"

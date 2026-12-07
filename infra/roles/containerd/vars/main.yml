@@ -1,0 +1,22 @@
+---
+# ========================= #
+# Docker repo               #
+# ========================= #
+
+# We use Docker's repo (not Ubuntu's) because it ships recent containerd
+# releases. The GPG key is fetched and pinned by deb822_repository itself.
+containerd_docker_repo_url: "https://download.docker.com/linux/ubuntu"
+containerd_docker_gpg_key_url: "https://download.docker.com/linux/ubuntu/gpg"
+
+# ======================== #
+# Packages                 #
+# ======================== #
+
+containerd_package_name: "containerd.io"
+
+# ====================== #
+# Config paths           #
+# ====================== #
+
+containerd_config_path: "/etc/containerd/config.toml"
+containerd_service_name: "containerd"

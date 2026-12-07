@@ -1,0 +1,17 @@
+---
+- name: Configure Docker repository (DEB822)
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: [deb]
+    uris: "{{ containerd_docker_repo_url }}"
+    suites: ["{{ ansible_facts['distribution_release'] }}"]
+    components: [stable]
+    architectures: ["{{ ansible_facts['architecture'] | regex_replace('^x86_64$', 'amd64') | regex_replace('^aarch64$', 'arm64') }}"]
+    signed_by: "{{ containerd_docker_gpg_key_url }}"
+    state: present
+  register: containerd_docker_repo
+
+- name: Update apt cache after adding the repository
+  when: containerd_docker_repo.changed
+  ansible.builtin.apt:
+    update_cache: true

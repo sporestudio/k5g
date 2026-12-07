@@ -1,0 +1,10 @@
+---
+- name: Generate containerd config
+  ansible.builtin.template:
+    src: config.toml.j2
+    dest: "{{ containerd_config_path }}"
+    owner: root
+    group: root
+    mode: '0644'
+    backup: true
+  notify: Restart containerd

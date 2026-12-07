@@ -1,0 +1,44 @@
+---
+- name: Install ufw
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Deactivate ufw (lab single-node mode)
+  community.general.ufw:
+    state: disabled
+  when: common_firewall_state == "disabled"
+
+- name: Activate ufw with k8s rules
+  when: common_firewall_state == "enabled"
+  block:
+    - name: Allow SSH
+      community.general.ufw:
+        rule: allow
+        port: ssh
+        proto: tcp
+
+    - name: Allow k8s API servers
+      community.general.ufw:
+        rule: allow
+        port: '6443'
+        proto: tcp
+
+    - name: Allow kubelet API
+      community.general.ufw:
+        rule: allow
+        port: '10250'
+        proto: tcp
+
+    # NodePort services can be TCP or UDP (SIP in Phase 2 uses UDP).
+    - name: Allow NodePort range
+      community.general.ufw:
+        rule: allow
+        port: '30000:32767'
+        proto: "{{ item }}"
+      loop: [tcp, udp]
+
+    - name: Enable ufw
+      community.general.ufw:
+        state: enabled
+        policy: deny

@@ -1,0 +1,33 @@
+# {{ ansible_managed }}
+#
+# containerd 2.x configuration, format version 3.
+# Reference: https://github.com/containerd/containerd/blob/main/docs/cri/config.md
+#
+# This file replaces the one shipped by the containerd.io package, which
+# disables the CRI plugin (disabled_plugins = ["cri"]) because Docker does not
+# need it. Without CRI, kubelet cannot talk to containerd.
+version = 3
+
+root = "{{ containerd_root_dir }}"
+state = "{{ containerd_state_dir }}"
+
+[grpc]
+  address = "{{ container_runtime_socket }}"
+
+[debug]
+  level = "{{ containerd_log_level }}"
+
+[plugins]
+  [plugins.'io.containerd.cri.v1.images']
+    [plugins.'io.containerd.cri.v1.images'.pinned_images]
+      sandbox = "{{ containerd_sandbox_image }}"
+
+  [plugins.'io.containerd.cri.v1.runtime']
+    [plugins.'io.containerd.cri.v1.runtime'.containerd]
+      default_runtime_name = "runc"
+
+      [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc]
+        runtime_type = "io.containerd.runc.v2"
+
+        [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc.options]
+          SystemdCgroup = {{ containerd_systemd_cgroup | bool | string | lower }}

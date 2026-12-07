@@ -1,0 +1,9 @@
+---
+- name: Install k8s cluster
+  hosts: control_plane
+  become: true
+  roles:
+    - common
+    - containerd
+    - kubernetes
+    - control_plane

@@ -1,0 +1,14 @@
+---
+- name: Load necessary kernel modules
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ common_kernel_modules }}"
+
+- name: Make kernel modules persistent across reboots
+  ansible.builtin.copy:
+    dest: "{{ common_modules_load_path }}"
+    content: "{{ common_kernel_modules | join('\n') }}\n"
+    owner: root
+    group: root
+    mode: '0644'
