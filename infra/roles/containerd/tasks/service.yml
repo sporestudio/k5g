@@ -1,0 +1,18 @@
+---
+- name: Ensure containerd is enabled and running
+  ansible.builtin.systemd:
+    name: "{{ containerd_service_name }}"
+    state: started
+    enabled: true
+
+- name: Force containerd restart
+  when: containerd_force_restart | bool
+  ansible.builtin.systemd:
+    name: "{{ containerd_service_name }}"
+    state: restarted
+
+# Handlers normally run at the end of the play. The kubernetes and
+# control_plane roles run later in this same play and need containerd
+# already running with the new config (CRI enabled, systemd cgroups).
+- name: Apply pending containerd restart now
+  ansible.builtin.meta: flush_handlers
