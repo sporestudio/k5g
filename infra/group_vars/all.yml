@@ -1,11 +1,26 @@
 ---
+# Variables shared by every node and by more than one role.
+# Role-specific knobs live in roles/<role>/defaults/main.yml.
+
 ansible_user: vagrant
+
+# ========================== #
+# System                     #
+# ========================== #
 
 timezone: "Europe/Madrid"
 ntp_servers:
   - "0.pool.ntp.org"
   - "1.pool.ntp.org"
 
+# ========================== #
+# Kubernetes                 #
+# ========================== #
+
 kubernetes_version: "1.34"
-contanier_runtime: "containerd"
+
+# containerd gRPC socket. containerd listens on it, and kubelet (criSocket)
+# and crictl connect to it.
+container_runtime_socket: "/run/containerd/containerd.sock"
+
 pod_network_cidr: "10.244.0.0/16"

@@ -1,30 +1,28 @@
 ---
-- name: Build package name with version
+- name: Build package name with optional version
   ansible.builtin.set_fact:
     containerd_package_spec: >-
       {{ containerd_package_name }}{% if containerd_version | length > 0 %}={{ containerd_version }}{% endif %}
 
+# allow_change_held_packages: the hold is meant to stop accidental upgrades
+# (apt upgrade), not an explicit version change requested via containerd_version.
 - name: Install containerd
   ansible.builtin.apt:
     name: "{{ containerd_package_spec }}"
     state: present
+    allow_change_held_packages: true
     update_cache: true
     cache_valid_time: 3600
 
-- name: Containerd "hold" to avoid accidental upgrades
+- name: Set containerd apt hold state
   ansible.builtin.dpkg_selections:
     name: "{{ containerd_package_name }}"
-    selection: hold
-  when: containerd_pin_package | bool
+    selection: "{{ 'hold' if containerd_pin_package | bool else 'install' }}"
 
-- name: Ensure containerd directories
+- name: Ensure containerd config directory exists
   ansible.builtin.file:
-    path: "{{ item }}"
+    path: "{{ containerd_config_path | dirname }}"
     state: directory
     owner: root
     group: root
     mode: '0755'
-  loop:
-    - /etc/containerd
-    - "{{ containerd_root_dir }}"
-    - /opt/cni/bin

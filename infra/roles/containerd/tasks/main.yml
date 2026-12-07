@@ -1,4 +1,20 @@
 ---
-- name: Install containerd docker repository
+- name: Add containerd docker repository
   ansible.builtin.import_tasks: repo.yml
   tags: [containerd, repository]
+
+- name: Install containerd
+  ansible.builtin.import_tasks: install.yml
+  tags: [containerd, installation]
+
+- name: Configure containerd
+  ansible.builtin.import_tasks: configure.yml
+  tags: [containerd, configuration]
+
+- name: Manage containerd service
+  ansible.builtin.import_tasks: service.yml
+  tags: [containerd, service]
+
+- name: Verify containerd
+  ansible.builtin.import_tasks: verify.yml
+  tags: [containerd, verify]

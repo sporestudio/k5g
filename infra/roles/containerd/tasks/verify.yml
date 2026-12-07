@@ -1,0 +1,43 @@
+---
+- name: Wait until containerd socket is available
+  ansible.builtin.wait_for:
+    path: "{{ container_runtime_socket }}"
+    state: present
+    timeout: 60
+
+- name: Check that containerd answers on its socket
+  ansible.builtin.command: ctr --address {{ container_runtime_socket }} version
+  register: containerd_ctr_version
+  changed_when: false
+
+# The CRI plugin is what kubelet talks to. The stock containerd.io config
+# disables it, so this is the check that catches a config that was not applied.
+- name: Check that the CRI plugin is loaded
+  ansible.builtin.command: ctr --address {{ container_runtime_socket }} plugins ls
+  register: containerd_plugins
+  changed_when: false
+  failed_when: containerd_plugins.stdout is not regex('io\.containerd\.grpc\.v1\s+cri\s+.*\sok')
+
+# `config dump` shows the effective config (file + defaults), which is what
+# containerd actually uses, not just what the template wrote.
+- name: Read effective containerd config
+  ansible.builtin.command: containerd config dump
+  register: containerd_config_dump
+  changed_when: false
+
+- name: Check cgroup driver and sandbox image
+  ansible.builtin.assert:
+    that:
+      - containerd_config_dump.stdout is regex('SystemdCgroup = ' ~ (containerd_systemd_cgroup | bool | string | lower))
+      - containerd_config_dump.stdout is search('sandbox = .' ~ containerd_sandbox_image)
+    fail_msg: "Effective containerd config does not match the expected cgroup driver / sandbox image"
+    quiet: true
+
+- name: Show verify summary
+  ansible.builtin.debug:
+    msg:
+      - "containerd: {{ containerd_ctr_version.stdout_lines | select('search', 'Version') | last | trim }}"
+      - "CRI plugin: ok"
+      - "SystemdCgroup: {{ containerd_systemd_cgroup | bool }}"
+      - "Sandbox image: {{ containerd_sandbox_image }}"
+      - "Socket: {{ container_runtime_socket }}"
