@@ -3,15 +3,15 @@
   ansible.builtin.deb822_repository:
     name: docker
     types: [deb]
-    uris: "https://download.docker.com/linux/ubuntu"
+    uris: "{{ containerd_docker_repo_url }}"
     suites: ["{{ ansible_facts['distribution_release'] }}"]
     components: [stable]
-    architecture: "{{ ansible_facts['architecture'] | regex_replace('^x86_64$', 'amd64') }}"
-    signed_by: "https://download.docker.com/linux/ubuntu/gpg"
+    architectures: ["{{ ansible_facts['architecture'] | regex_replace('^x86_64$', 'amd64') | regex_replace('^aarch64$', 'arm64') }}"]
+    signed_by: "{{ containerd_docker_gpg_key_url }}"
     state: present
   register: containerd_docker_repo
 
-- name: Upgrade apt cache
+- name: Update apt cache after adding the repository
+  when: containerd_docker_repo.changed
   ansible.builtin.apt:
     update_cache: true
-  when: containerd_docker_repo.changed
