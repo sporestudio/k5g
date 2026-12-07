@@ -3,12 +3,14 @@
 Phase 1 of k5g: a single-node Kubernetes cluster (kubeadm) on an Ubuntu 22.04
 VM, created with Vagrant and configured entirely with Ansible.
 
-| Component  | Version                         | Source                         |
-|------------|---------------------------------|--------------------------------|
-| OS         | Ubuntu 22.04 LTS (jammy)        | `ubuntu/jammy64` Vagrant box   |
-| Kubernetes | 1.37 (latest patch)             | `pkgs.k8s.io`                  |
-| containerd | 2.x (latest)                    | Docker apt repo (`containerd.io`) |
-| CNI        | Calico v3.33.1                  | Tigera operator                |
+This page is a short summary. The full documentation is in [`docs/`](../docs/README.md).
+
+| Component | Version | Source |
+| --- | --- | --- |
+| OS | Ubuntu 22.04 LTS (jammy) | `ubuntu/jammy64` Vagrant box |
+| Kubernetes | 1.37 (latest patch) | `pkgs.k8s.io` |
+| containerd | 2.x (latest) | Docker apt repo (`containerd.io`) |
+| CNI | Calico v3.33.1 | Tigera operator |
 
 ## Layout
 
@@ -53,13 +55,13 @@ kubectl get nodes -o wide
 
 Other targets (`make help`):
 
-| Target           | What it does                                          |
-|------------------|-------------------------------------------------------|
-| `make provision` | Re-run the playbook against the running VM            |
-| `make verify`    | Run only the `verify.yml` tasks of every role         |
-| `make syntax`    | `ansible-playbook --syntax-check`                     |
-| `make lint`      | All pre-commit hooks (yamllint, ansible-lint, ...)    |
-| `make destroy`   | Destroy the VM                                        |
+| Target | What it does |
+| --- | --- |
+| `make provision` | Re-run the playbook against the running VM |
+| `make verify` | Run only the `verify.yml` tasks of every role |
+| `make syntax` | `ansible-playbook --syntax-check` |
+| `make lint` | All pre-commit hooks (yamllint, ansible-lint, ...) |
+| `make destroy` | Destroy the VM |
 
 Run a single part with tags, e.g. `poetry run ansible-playbook site.yml --tags containerd`.
 
