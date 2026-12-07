@@ -23,8 +23,14 @@ ntp_servers:
 # compatibility in roles/control_plane/defaults/main.yml.
 kubernetes_version: "1.37"
 
+# Cluster name used by kubeadm (appears in the kubeconfig context name).
+cluster_name: "k5g"
+
 # containerd gRPC socket. containerd listens on it, and kubelet (criSocket)
 # and crictl connect to it.
 container_runtime_socket: "/run/containerd/containerd.sock"
 
+# Pod network. Shared by kubeadm (podSubnet) and Calico (IP pool), which
+# must agree. It must not overlap the node network (192.168.56.0/24) nor
+# the service network (kubeadm default 10.96.0.0/12).
 pod_network_cidr: "10.244.0.0/16"
