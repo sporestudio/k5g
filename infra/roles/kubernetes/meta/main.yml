@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  author: "Jorge Rodríguez Castillo"
+  description: "Install kubeadm, kubelet and kubectl from pkgs.k8s.io"
+  license: "MIT"
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+  galaxy_tags:
+    - kubernetes
+    - kubeadm
+
+dependencies:
+  - role: containerd

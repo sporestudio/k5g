@@ -1,0 +1,25 @@
+---
+# ========================= #
+# Repository                #
+# ========================= #
+
+# pkgs.k8s.io has one repo per minor version: changing kubernetes_version
+# points apt to a different repo. The old apt.kubernetes.io repo is frozen.
+kubernetes_repo_url: "https://pkgs.k8s.io/core:/stable:/v{{ kubernetes_version }}/deb/"
+kubernetes_repo_key_url: "https://pkgs.k8s.io/core:/stable:/v{{ kubernetes_version }}/deb/Release.key"
+
+# ========================= #
+# Packages                  #
+# ========================= #
+
+# crictl. Comes from the same pkgs.k8s.io repo but is no longer a kubeadm
+# dependency, and has its own version numbering (1.37.0 vs 1.37.3), so it is
+# installed unversioned and not held.
+kubernetes_crictl_package: "cri-tools"
+
+# ========================= #
+# Paths and services        #
+# ========================= #
+
+kubernetes_crictl_config_path: "/etc/crictl.yaml"
+kubernetes_kubelet_service_name: "kubelet"

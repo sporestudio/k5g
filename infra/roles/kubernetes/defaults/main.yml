@@ -1,0 +1,23 @@
+---
+# The Kubernetes minor version comes from group_vars/all.yml (kubernetes_version),
+# because containerd (pause image) and control_plane also depend on it.
+
+# Exact apt version of kubelet/kubeadm/kubectl, to pin a patch release.
+# Empty = latest patch available in the v{{ kubernetes_version }} repo.
+# Format: "1.37.3-1.1" (list them with `apt-cache madison kubeadm`).
+# NOTE: this role installs packages; it does not upgrade a running cluster.
+# Upgrading an initialized control plane must go through `kubeadm upgrade`.
+kubernetes_package_version: ""
+
+# Packages installed from pkgs.k8s.io at kubernetes_package_version.
+# (crictl, from cri-tools, is installed separately: see vars/main.yml.)
+kubernetes_packages:
+  - kubelet
+  - kubeadm
+  - kubectl
+
+# Put the packages on apt "hold". Strongly recommended: an unplanned
+# `apt upgrade` of kubelet/kubeadm can leave the node ahead of the control
+# plane (unsupported skew) and break the cluster.
+# Values: true (hold) | false (unhold).
+kubernetes_pin_packages: true
