@@ -1,0 +1,28 @@
+---
+- name: Build package list with optional version
+  ansible.builtin.set_fact:
+    kubernetes_package_specs: >-
+      {{ kubernetes_packages
+         | map('regex_replace', '$', ('=' ~ kubernetes_package_version) if kubernetes_package_version | length > 0 else '')
+         | list }}
+
+# allow_change_held_packages: the hold is meant to stop accidental upgrades
+# (apt upgrade), not an explicit version change requested via kubernetes_package_version.
+- name: Install kubelet, kubeadm and kubectl
+  ansible.builtin.apt:
+    name: "{{ kubernetes_package_specs }}"
+    state: present
+    allow_change_held_packages: true
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install crictl
+  ansible.builtin.apt:
+    name: "{{ kubernetes_crictl_package }}"
+    state: present
+
+- name: Set Kubernetes packages apt hold state
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: "{{ 'hold' if kubernetes_pin_packages | bool else 'install' }}"
+  loop: "{{ kubernetes_packages }}"

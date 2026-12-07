@@ -17,7 +17,11 @@ ntp_servers:
 # Kubernetes                 #
 # ========================== #
 
-kubernetes_version: "1.34"
+# Kubernetes minor version (pkgs.k8s.io repo v<minor>). The latest patch of
+# that minor is installed unless kubernetes_package_version is set.
+# If you change it, review containerd_sandbox_image and the Calico version
+# compatibility in roles/control_plane/defaults/main.yml.
+kubernetes_version: "1.37"
 
 # containerd gRPC socket. containerd listens on it, and kubelet (criSocket)
 # and crictl connect to it.

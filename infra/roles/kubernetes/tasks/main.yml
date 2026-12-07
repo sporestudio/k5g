@@ -1,0 +1,20 @@
+---
+- name: Add Kubernetes apt repository
+  ansible.builtin.import_tasks: repo.yml
+  tags: [kubernetes, repository]
+
+- name: Install Kubernetes packages
+  ansible.builtin.import_tasks: install.yml
+  tags: [kubernetes, installation]
+
+- name: Configure Kubernetes node tools
+  ansible.builtin.import_tasks: configure.yml
+  tags: [kubernetes, configuration]
+
+- name: Manage kubelet service
+  ansible.builtin.import_tasks: service.yml
+  tags: [kubernetes, service]
+
+- name: Verify Kubernetes packages
+  ansible.builtin.import_tasks: verify.yml
+  tags: [kubernetes, verify]

@@ -1,0 +1,16 @@
+---
+# pkgs.k8s.io is a "flat" repository: suite "/" and no components.
+- name: Configure Kubernetes repository (DEB822)
+  ansible.builtin.deb822_repository:
+    name: kubernetes
+    types: [deb]
+    uris: "{{ kubernetes_repo_url }}"
+    suites: ["/"]
+    signed_by: "{{ kubernetes_repo_key_url }}"
+    state: present
+  register: kubernetes_repo
+
+- name: Update apt cache after adding the repository
+  when: kubernetes_repo.changed
+  ansible.builtin.apt:
+    update_cache: true
