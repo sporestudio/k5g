@@ -1,0 +1,7 @@
+---
+# Only enabled, not started: until `kubeadm init` writes its config, kubelet
+# restarts every few seconds by design. kubeadm starts it during init.
+- name: Enable kubelet
+  ansible.builtin.systemd:
+    name: "{{ kubernetes_kubelet_service_name }}"
+    enabled: true

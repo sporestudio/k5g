@@ -1,0 +1,9 @@
+---
+# Without this file crictl probes several deprecated endpoints and warns.
+- name: Configure crictl to use containerd
+  ansible.builtin.template:
+    src: crictl.yaml.j2
+    dest: "{{ kubernetes_crictl_config_path }}"
+    owner: root
+    group: root
+    mode: '0644'

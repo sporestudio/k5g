@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+runtime-endpoint: unix://{{ container_runtime_socket }}
+image-endpoint: unix://{{ container_runtime_socket }}
+timeout: 10
