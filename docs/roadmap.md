@@ -37,7 +37,8 @@ Small items left before tagging `v0.1.0`, or soon after:
   writes `/etc/hosts` entries yet.
 - **pre-commit hooks use remote repositories.** The plan is local hooks that
   run `poetry run ansible-lint` / `yamllint`, so `pyproject.toml` is the only
-  place where tool versions are set.
+  place where tool versions are set. pre-commit itself is a Poetry dev
+  dependency today; the target is a global install with pipx.
 - **No markdownlint hook.** `.markdownlint.yml` exists, but no hook runs it.
 
 ## Phase 2: Telco workloads on Kubernetes
