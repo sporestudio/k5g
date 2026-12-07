@@ -6,3 +6,4 @@
     - common
     - containerd
     - kubernetes
+    - control_plane
