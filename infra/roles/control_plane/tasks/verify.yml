@@ -1,0 +1,57 @@
+---
+# Readiness checks first: they wait (up to control_plane_ready_timeout)
+# because on the first run images are still being pulled.
+
+# tigerastatus/calico is created by the operator a few seconds after the
+# Installation; `kubectl wait` fails at once if it does not exist yet.
+- name: Wait for Calico to be available
+  ansible.builtin.command: >-
+    {{ control_plane_kubectl }} wait --for=condition=Available
+    tigerastatus/calico --timeout={{ control_plane_ready_timeout }}s
+  register: control_plane_calico_wait
+  changed_when: false
+  until: control_plane_calico_wait.rc == 0
+  retries: 30
+  delay: 10
+
+- name: Wait for the node to be Ready
+  ansible.builtin.command: >-
+    {{ control_plane_kubectl }} wait --for=condition=Ready
+    node/{{ inventory_hostname }} --timeout={{ control_plane_ready_timeout }}s
+  changed_when: false
+
+- name: Wait for all kube-system pods to be Ready
+  ansible.builtin.command: >-
+    {{ control_plane_kubectl }} wait --for=condition=Ready pods --all
+    -n kube-system --timeout={{ control_plane_ready_timeout }}s
+  changed_when: false
+
+- name: Read node state
+  ansible.builtin.command: "{{ control_plane_kubectl }} get node {{ inventory_hostname }} -o json"
+  register: control_plane_node
+  changed_when: false
+
+- name: Check node IP, version and taints
+  vars:
+    control_plane_node_json: "{{ control_plane_node.stdout | from_json }}"
+    control_plane_node_ip: >-
+      {{ control_plane_node_json.status.addresses | selectattr('type', 'equalto', 'InternalIP') | map(attribute='address') | first }}
+    control_plane_node_taints: "{{ control_plane_node_json.spec.taints | default([]) }}"
+  ansible.builtin.assert:
+    that:
+      - control_plane_node_ip == apiserver_advertise_address
+      - control_plane_node_json.status.nodeInfo.kubeletVersion == control_plane_kubeadm_version.stdout
+      - (control_plane_node_taints | length == 0) if (untaint_control_plane | bool) else true
+    fail_msg: >-
+      Node state mismatch: InternalIP={{ control_plane_node_ip }} (expected {{ apiserver_advertise_address }}),
+      kubelet={{ control_plane_node_json.status.nodeInfo.kubeletVersion }}, taints={{ control_plane_node_taints }}
+    quiet: true
+
+- name: Read cluster summary
+  ansible.builtin.command: "{{ control_plane_kubectl }} get nodes,pods -A -o wide"
+  register: control_plane_summary
+  changed_when: false
+
+- name: Show verify summary
+  ansible.builtin.debug:
+    var: control_plane_summary.stdout_lines

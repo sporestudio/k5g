@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  author: "Jorge Rodríguez Castillo"
+  description: "Initialize a kubeadm control plane and install Calico"
+  license: "MIT"
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+  galaxy_tags:
+    - kubernetes
+    - kubeadm
+    - calico
+
+dependencies:
+  - role: kubernetes

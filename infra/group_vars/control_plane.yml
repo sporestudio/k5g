@@ -1,5 +1,11 @@
 ---
-node_role: "control-plane"
+# IP the API server advertises and kubelet registers as node InternalIP.
+# Must be the host-only (private_network) IP from the Vagrantfile, not the
+# VirtualBox NAT address.
 apiserver_advertise_address: "192.168.56.10"
-cni_plugin: "calico"
+
+# Let regular pods run on the control-plane node (single-node lab).
+# Only applied by `kubeadm init`: changing it on an existing cluster has
+# no effect (use `kubectl taint` by hand in that case).
+# Values: true | false.
 untaint_control_plane: true

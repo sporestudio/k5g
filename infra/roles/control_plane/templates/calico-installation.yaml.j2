@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+#
+# Tigera operator Installation resource. The operator watches it and
+# deploys/reconfigures Calico to match.
+# Reference: https://docs.tigera.io/calico/latest/reference/installation/api
+apiVersion: operator.tigera.io/v1
+kind: Installation
+metadata:
+  name: default
+spec:
+  calicoNetwork:
+    ipPools:
+      - name: default-ipv4-ippool
+        blockSize: 26
+        # Must match kubeadm's podSubnet. Calico's default (192.168.0.0/16)
+        # would overlap the Vagrant host-only network (192.168.56.0/24).
+        cidr: "{{ pod_network_cidr }}"
+        encapsulation: "{{ control_plane_calico_encapsulation }}"
+        natOutgoing: Enabled
+        nodeSelector: all()
+    # Use the node's InternalIP (the --node-ip given to kubelet) instead of
+    # "first-found", which could pick the VirtualBox NAT interface.
+    nodeAddressAutodetectionV4:
+      kubernetes: NodeInternalIP
