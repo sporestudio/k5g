@@ -1,0 +1,36 @@
+---
+# Cluster-wide settings (pod CIDR, advertise address, taints) live in
+# group_vars because other components depend on them. These are the knobs
+# that only matter to this role.
+
+# ========================== #
+# CNI (Calico)               #
+# ========================== #
+
+# Calico release installed through the Tigera operator.
+# Check Kubernetes compatibility before changing it:
+# https://docs.tigera.io/calico/latest/getting-started/kubernetes/requirements
+# (v3.33 is tested against K8s 1.35, 1.36 and 1.37).
+control_plane_calico_version: "v3.33.1"
+
+# Overlay encapsulation for the pod IP pool.
+# Values: VXLAN, VXLANCrossSubnet, IPIP, IPIPCrossSubnet, None.
+# VXLANCrossSubnet only encapsulates traffic that crosses subnets, so
+# single-node or same-L2 traffic goes unencapsulated (less overhead).
+control_plane_calico_encapsulation: "VXLANCrossSubnet"
+
+# ========================== #
+# Access                     #
+# ========================== #
+
+# Local user that gets a copy of the admin kubeconfig in ~/.kube/config,
+# so `kubectl` works after `vagrant ssh` without sudo.
+control_plane_kubeconfig_user: "{{ ansible_user }}"
+
+# ========================== #
+# Verification               #
+# ========================== #
+
+# Seconds to wait for the node, Calico and kube-system pods to become ready.
+# The first run pulls every image, so this has to be generous.
+control_plane_ready_timeout: 600
