@@ -4,6 +4,6 @@
     name: "{{ item.key }}"
     value: "{{ item.value }}"
     state: present
-    sysctl_file: "{{ common_sysctl_params }}"
+    sysctl_file: "{{ common_sysctl_config_path }}"
     reload: true
   loop: "{{ common_sysctl_params | dict2items }}"
