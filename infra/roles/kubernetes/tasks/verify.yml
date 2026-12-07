@@ -1,0 +1,35 @@
+---
+- name: Read kubeadm version
+  ansible.builtin.command: kubeadm version -o short
+  register: kubernetes_kubeadm_version
+  changed_when: false
+
+- name: Read kubelet version
+  ansible.builtin.command: kubelet --version
+  register: kubernetes_kubelet_version
+  changed_when: false
+
+- name: Read crictl runtime status
+  ansible.builtin.command: crictl info -o json
+  register: kubernetes_crictl_info
+  changed_when: false
+
+# RuntimeReady must be true already. NetworkReady stays false until a CNI
+# (Calico) is installed by the control_plane role: that is expected here.
+- name: Check installed versions and runtime status
+  vars:
+    kubernetes_runtime_conditions: "{{ (kubernetes_crictl_info.stdout | from_json).status.conditions | items2dict(key_name='type', value_name='status') }}"
+  ansible.builtin.assert:
+    that:
+      - kubernetes_kubeadm_version.stdout is match('v' ~ kubernetes_version ~ '\.')
+      - kubernetes_kubelet_version.stdout is search('v' ~ kubernetes_version ~ '\.')
+      - kubernetes_runtime_conditions['RuntimeReady'] | bool
+    fail_msg: "kubeadm/kubelet are not v{{ kubernetes_version }}.x or crictl cannot reach containerd"
+    quiet: true
+
+- name: Show verify summary
+  ansible.builtin.debug:
+    msg:
+      - "kubeadm: {{ kubernetes_kubeadm_version.stdout }}"
+      - "{{ kubernetes_kubelet_version.stdout }}"
+      - "crictl -> containerd: RuntimeReady"
