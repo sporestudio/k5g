@@ -1,7 +1,6 @@
 ---
 - name: Install k8s cluster
+  hosts: control_plane
   become: true
-  hosts:
-    - k8s-master
   roles:
     - common

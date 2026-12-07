@@ -12,8 +12,9 @@ Vagrant.configure("2") do |config|
     end
     k.vm.hostname = "k8s-master"
     k.vm.network "private_network", ip: "192.168.56.10"
-    k.vm.synced_folder "./", "/vagrant", disable: false
+    k.vm.synced_folder "./", "/vagrant", disabled: false
     k.vm.provision "ansible" do |ansible|
+      ansible.compatibility_mode = "2.0"
       ansible.config_file = "./ansible.cfg"
       ansible.playbook = "./site.yml"
       ansible.inventory_path = "./inventory.yml"
