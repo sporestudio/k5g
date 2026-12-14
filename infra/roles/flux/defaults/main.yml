@@ -1,0 +1,37 @@
+---
+# ========================== #
+# Flux CLI                   #
+# ========================== #
+
+# Version of the flux CLI installed on the node, without the leading "v".
+# Keep it equal to the Flux version of the manifests in k5g-gitops
+# (clusters/<cluster>/flux-system/gotk-components.yaml): the CLI warns when
+# it talks to controllers of another version. Changing it installs the new
+# CLI next to the old one and switches the /usr/local/bin/flux link.
+flux_version: "2.10.2"
+
+# ========================== #
+# GitOps repository          #
+# ========================== #
+
+# Public repository that Flux syncs from. It must hold
+# <flux_cluster_path>/flux-system/{gotk-components,gotk-sync}.yaml.
+# Only GitHub URLs work: the manifests are read through
+# raw.githubusercontent.com.
+flux_gitops_url: "https://github.com/sporestudio/k5g-gitops"
+
+# Branch (or tag) the bootstrap manifests are read from. gotk-sync.yaml, not
+# this variable, decides what Flux follows afterwards. Point it at a topic
+# branch only to test new bootstrap manifests before merging them.
+flux_gitops_branch: "main"
+
+# Folder of this cluster in the GitOps repository.
+flux_cluster_path: "clusters/lab"
+
+# ========================== #
+# Verification               #
+# ========================== #
+
+# Seconds to wait for the controllers and the first sync. The first run
+# pulls four controller images.
+flux_ready_timeout: 300

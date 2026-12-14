@@ -1,0 +1,33 @@
+---
+# ========================= #
+# Flux CLI                  #
+# ========================= #
+
+# The ubuntu/jammy64 box is amd64 only.
+flux_cli_archive: "flux_{{ flux_version }}_linux_amd64.tar.gz"
+flux_cli_release_url: "https://github.com/fluxcd/flux2/releases/download/v{{ flux_version }}"
+
+# One directory per version: a bump unpacks next to the old one and only the
+# link changes.
+flux_cli_dir: "/opt/flux/{{ flux_version }}"
+flux_cli_link: "/usr/local/bin/flux"
+
+# ========================= #
+# Bootstrap                 #
+# ========================= #
+
+# "https://github.com/<owner>/<repo>" -> raw URL of the branch's cluster folder.
+flux_gitops_raw_url: >-
+  {{ flux_gitops_url | regex_replace('^https://github\.com/', 'https://raw.githubusercontent.com/') }}/{{ flux_gitops_branch }}/{{ flux_cluster_path }}/flux-system
+
+flux_manifests_dir: "/etc/kubernetes/addons/flux"
+flux_components_manifest: "gotk-components.yaml"
+flux_sync_manifest: "gotk-sync.yaml"
+
+# kubectl and flux as root against the local API server.
+flux_kubeconfig: "/etc/kubernetes/admin.conf"
+flux_kubectl: "kubectl --kubeconfig {{ flux_kubeconfig }}"
+
+# Name of the GitRepository and Kustomization in gotk-sync.yaml.
+flux_sync_name: "flux-system"
+flux_namespace: "flux-system"

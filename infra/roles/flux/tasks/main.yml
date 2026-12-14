@@ -1,0 +1,12 @@
+---
+- name: Install flux CLI
+  ansible.builtin.import_tasks: cli.yml
+  tags: [flux, cli]
+
+- name: Bootstrap Flux
+  ansible.builtin.import_tasks: bootstrap.yml
+  tags: [flux, bootstrap]
+
+- name: Verify Flux
+  ansible.builtin.import_tasks: verify.yml
+  tags: [flux, verify]

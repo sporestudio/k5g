@@ -1,0 +1,57 @@
+---
+# Ansible installs Flux once; from then on Flux manages itself from Git
+# (gotk-sync.yaml points at its own manifests). So the manifests are only
+# downloaded when missing (get_url without force), and applied only on the
+# first install or when Flux was removed. Re-applying them on every run would
+# fight Flux, and roll it back after an upgrade made in Git.
+
+- name: Create Flux manifests directory
+  ansible.builtin.file:
+    path: "{{ flux_manifests_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Download Flux bootstrap manifests
+  ansible.builtin.get_url:
+    url: "{{ flux_gitops_raw_url }}/{{ item }}"
+    dest: "{{ flux_manifests_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - "{{ flux_components_manifest }}"
+    - "{{ flux_sync_manifest }}"
+  register: flux_downloads
+
+- name: Check whether Flux is deployed
+  ansible.builtin.command: "{{ flux_kubectl }} get deployment source-controller -n {{ flux_namespace }}"
+  register: flux_source_controller
+  changed_when: false
+  failed_when: false
+
+# Server-side apply, like Calico: the CRDs are too large for the
+# last-applied-configuration annotation of client-side apply.
+- name: Apply Flux components
+  when: flux_downloads.changed or flux_source_controller.rc != 0
+  ansible.builtin.command: >-
+    {{ flux_kubectl }} apply --server-side --force-conflicts
+    -f {{ flux_manifests_dir }}/{{ flux_components_manifest }}
+  changed_when: true
+
+# Applying a GitRepository before its CRD is Established fails with
+# "no matches for kind GitRepository".
+- name: Wait for the Flux CRDs to be established
+  ansible.builtin.command: >-
+    {{ flux_kubectl }} wait --for=condition=Established --timeout=120s
+    crd/gitrepositories.source.toolkit.fluxcd.io
+    crd/kustomizations.kustomize.toolkit.fluxcd.io
+  changed_when: false
+
+- name: Apply Flux sync of the GitOps repository
+  when: flux_downloads.changed or flux_source_controller.rc != 0
+  ansible.builtin.command: >-
+    {{ flux_kubectl }} apply --server-side --force-conflicts
+    -f {{ flux_manifests_dir }}/{{ flux_sync_manifest }}
+  changed_when: true
