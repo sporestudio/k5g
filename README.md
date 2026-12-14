@@ -1,5 +1,7 @@
 # k5g
 
+[![Lint](https://github.com/sporestudio/k5g/actions/workflows/lint.yml/badge.svg?branch=dev)](https://github.com/sporestudio/k5g/actions/workflows/lint.yml)
+
 A personal Kubernetes lab for telco workloads. It builds a reproducible kubeadm
 cluster on an Ubuntu VM with Vagrant and Ansible. The next phases run IMS
 network functions on that cluster and manage them with a Kubernetes operator
@@ -9,7 +11,9 @@ The project is a learning exercise and a public portfolio. It covers three
 layers: declarative infrastructure, telco workloads orchestrated on Kubernetes,
 and extending Kubernetes with custom operators.
 
-> **Status:** Phase 1 (infrastructure) is complete. Phases 2 and 3 are planned.
+> **Status:** Phase 1 (infrastructure) is complete and released as `v0.1.0`.
+> Phase 2 (IMS on Kubernetes) is in progress; see the
+> [Phase 2 design](docs/ims/design.md). Phase 3 is planned.
 
 ## What you get today
 
