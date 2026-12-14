@@ -1,0 +1,133 @@
+---
+# Our own Python tools under tools/: Pyright strict and pytest (coverage of
+# at least 90 %) in each tool's virtualenv, then the container image. The
+# image tag is the version in the tool's pyproject.toml. On pull requests a
+# change to a published version fails; on dev new versions are pushed to
+# ghcr.io/sporestudio/k5g/<tool>. Ruff runs in the Lint workflow.
+name: Tools
+
+"on":
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - tools/**
+      - pyproject.toml  # the shared Ruff and Pyright configuration
+      - .github/workflows/tools.yml
+  push:
+    branches: [dev]
+    paths:
+      - tools/**
+      - pyproject.toml
+      - .github/workflows/tools.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tools-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  POETRY_VERSION: 2.4.1
+
+jobs:
+  tool:
+    name: ${{ matrix.tool }}
+    runs-on: ubuntu-24.04
+    # Pushing needs packages: write. Pull requests from forks get a read-only
+    # token whatever this says, and the push step only runs on dev.
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [vault-bootstrap]
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}/${{ matrix.tool }}
+      TOOL_DIR: tools/${{ matrix.tool }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # to diff the tool against the base
+
+      - name: Install Poetry
+        run: pipx install "poetry==$POETRY_VERSION"
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: poetry
+          cache-dependency-path: ${{ env.TOOL_DIR }}/poetry.lock
+
+      - name: Install the tool and its dev dependencies
+        run: poetry -C "$TOOL_DIR" install --no-interaction
+
+      - name: Type-check (Pyright strict)
+        run: poetry -C "$TOOL_DIR" run pyright
+
+      - name: Test (pytest, coverage of at least 90 %)
+        working-directory: ${{ env.TOOL_DIR }}
+        run: poetry run pytest
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(poetry -C "$TOOL_DIR" version --short)
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$IMAGE:$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether the version is already published
+        id: published
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if docker manifest inspect "$TAG" > /dev/null 2>&1; then
+            echo "value=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The code in the image changed, so its tag must change too.
+      - name: Require a new version when the tool changed
+        if: github.event_name == 'pull_request' && steps.published.outputs.value == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          if ! git diff --quiet "$BASE_SHA" HEAD -- "$TOOL_DIR/src" "$TOOL_DIR/Dockerfile" "$TOOL_DIR/poetry.lock"; then
+            echo "::error file=$TOOL_DIR/pyproject.toml::$TOOL_DIR changed but $VERSION is already published: bump the version"
+            exit 1
+          fi
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ env.TOOL_DIR }}
+          build-args: IMAGE_VERSION=${{ steps.version.outputs.value }}
+          tags: ${{ steps.version.outputs.tag }}
+          load: true
+          cache-from: type=gha,scope=${{ matrix.tool }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.tool }}
+
+      - name: Smoke test
+        run: ${{ env.TOOL_DIR }}/smoke-test.sh "${{ steps.version.outputs.tag }}"
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && steps.published.outputs.value == 'false'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the image
+        if: github.event_name == 'push' && steps.published.outputs.value == 'false'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: docker push "$TAG"
