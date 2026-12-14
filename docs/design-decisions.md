@@ -163,3 +163,70 @@ resulting state, not just that tasks ran.
 example, containerd can be running with CRI disabled. The checks catch such
 cases right where they happen, instead of three roles later. `make verify`
 re-runs all of them at any time.
+
+## 15. Helm charts and GitOps in two repositories
+
+**Decision:** from Phase 2 on, each network function is a Helm chart in
+`k5g`, and a second repository, `k5g-gitops`, declares what runs in each
+cluster. Flux applies it. Details in the [Phase 2 design](ims/design.md#two-repositories).
+
+**Why:** it is how production telco platforms on Kubernetes are run, and the
+point of the project is to learn that model end to end. Separating code from
+deployment state makes every change in the cluster a reviewable,
+revertible commit.
+
+**Trade-off:** two repositories to keep in step, and a change to a chart
+takes two PRs (chart, then the version bump in `k5g-gitops`).
+
+## 16. Flux, installed by Ansible without `flux bootstrap`
+
+**Decision:** Flux, not Argo CD. Its manifests are committed to
+`k5g-gitops` and applied by an Ansible role.
+
+**Why:** Flux is a set of plain controllers with no UI to run, which suits an
+8 GiB VM, and its HelmRelease objects map one to one to Helm releases.
+Skipping `flux bootstrap` means the cluster only needs read access to a
+public repository: no token, no deploy key, and anyone can still build the
+lab from a clone.
+
+**Trade-off:** no web UI, and Flux upgrades mean regenerating its manifests
+by hand.
+
+## 17. Vault and External Secrets Operator for secrets
+
+**Decision:** Vault is the source of truth for secrets; ESO copies them into
+Kubernetes `Secret`s. A lab-only tool initializes and unseals Vault.
+
+**Why:** secrets never touch Git, and the lab practises the same path real
+platforms use. The alternatives that encrypt secrets into Git (SOPS, Sealed
+Secrets) are simpler but teach a different model.
+
+**Trade-off:** the heaviest option, and the lab-only unseal keeps the key
+inside the cluster it protects, which is only acceptable because the lab
+holds no real secrets.
+
+## 18. `hostNetwork` for the P-CSCF and RTPEngine
+
+**Decision:** the two functions that face the UEs bind directly on the
+node's host-only address.
+
+**Why:** SIP and SDP carry IP addresses inside the messages, and RTP needs a
+port range; Kubernetes Services translate addresses and expose single
+ports. See [Phase 2 design](ims/design.md#why-the-p-cscf-and-rtpengine-use-hostnetwork).
+
+**Trade-off:** one P-CSCF per node, possible port conflicts on the node, and
+NetworkPolicies do not apply to these pods.
+
+## 19. PyHSS as the HSS
+
+**Decision:** use [PyHSS](https://github.com/pyhss/pyhss) 2.0.2 for
+subscriber data and the Cx interface.
+
+**Why:** it implements the Cx requests the CSCFs send (UAR, SAR, LIR, MAR),
+supports both Digest-MD5 and AKA, stores data in MariaDB, and has a REST API
+for provisioning. It is also the HSS of the IMS setup in
+[docker_open5gs](https://github.com/herlesupreeth/docker_open5gs), a
+reference this lab draws on.
+
+**Trade-off:** the upstream image has no version tags, so the project builds
+its own.

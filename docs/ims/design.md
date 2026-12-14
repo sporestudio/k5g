@@ -1,0 +1,532 @@
+# Phase 2 design: IMS on Kubernetes
+
+This page is the design of Phase 2. It records what will be built, how it
+is deployed, and why. It was written before the implementation started, so
+it describes the plan: each section will be updated as the pieces land, and
+anything that turns out differently will be corrected here.
+
+Versions were checked in December 2026.
+
+## Goals and scope
+
+**Goal:** run a functional IMS core on the Phase 1 cluster, deployed the way
+production telco platforms on Kubernetes are deployed: Helm charts for each
+network function, and a GitOps repository that declares what runs in each
+cluster. Then use it to study SIP, Diameter and RTP traffic with Wireshark.
+
+In scope:
+
+- **P-CSCF, I-CSCF and S-CSCF** with Kamailio.
+- **HSS** with PyHSS (Cx interface over Diameter).
+- **Media anchoring** with RTPEngine, driven by the P-CSCF.
+- **IMS DNS** for the IMS domain.
+- **Platform services** the network functions need: storage, a database
+  operator, a secrets manager and the sync of secrets into the cluster.
+- **Registration and calls** between test user agents, with SIP Digest
+  authentication first.
+- **NetworkPolicies** (Calico) that allow only the expected flows.
+
+Out of scope for Phase 2, possibly later:
+
+- 5G core (AMF, SMF, UPF and friends). The IMS domain name already follows
+  3GPP naming, so a 5G core can be added later without renaming.
+- IPsec between UE and P-CSCF (`ims_ipsec_pcscf`), Rx and QoS (PCRF/PCF),
+  charging (Ro/Rf), application servers (Sh, MMTel), ENUM, emergency calls.
+- High availability and multi-node scheduling: the cluster has one node.
+- The RTPEngine kernel forwarding module (it needs a DKMS module on the
+  node). RTPEngine runs in userspace mode.
+
+## Two repositories
+
+Phase 2 follows the model used in production telco platforms: the code that
+builds the software is separate from the declaration of what runs where.
+
+| Repository | Contains | Who reads it |
+| --- | --- | --- |
+| `k5g` (this one) | Ansible for the cluster, Helm charts, container images of our own, our tools, documentation, later the operator | Developers, CI |
+| `k5g-gitops` | Flux configuration per cluster: which charts, which versions, which values | Flux, running in the cluster |
+
+[`k5g-gitops`](https://github.com/sporestudio/k5g-gitops) is **public**, so
+Flux reads it over HTTPS without credentials. Locally it is cloned next to
+this repository (`../k5g-gitops`).
+Nothing secret is ever stored in it: secrets live in Vault (see
+[Secrets](#secrets)).
+
+### Layout of `k5g`
+
+New top-level directories (created when the first file lands in them):
+
+```text
+k5g/
+├── infra/      # Phase 1 Ansible (unchanged name), plus a flux role
+├── charts/     # Helm charts of our own: kamailio, rtpengine, pyhss
+├── images/     # Dockerfiles that package upstream software: rtpengine, pyhss
+├── tools/      # Our own code, each tool with its own Dockerfile and tests
+├── tests/      # End-to-end scenarios (SIPp)
+└── docs/ims/   # Phase 2 documentation (this page)
+```
+
+The split between `images/` and `tools/` is deliberate: `images/` packages
+software written by others, at a pinned upstream version; `tools/` holds
+code written in this project, held to the [Python standard](#python-standard).
+
+### Layout of `k5g-gitops`
+
+The layout follows Flux's reference example
+([flux2-kustomize-helm-example](https://github.com/fluxcd/flux2-kustomize-helm-example)):
+shared definitions under `infrastructure/` and `apps/`, and one folder per
+cluster under `clusters/`. Today there is a single cluster, `lab`.
+
+```text
+k5g-gitops/
+├── clusters/
+│   └── lab/
+│       ├── flux-system/              # Flux components and the sync of this repo
+│       ├── infrastructure.yaml       # Flux Kustomizations, in dependency order
+│       └── apps.yaml
+├── infrastructure/
+│   ├── controllers/                  # HelmReleases: local-path, ESO, Vault, mariadb-operator
+│   │   ├── base/
+│   │   └── lab/
+│   └── configs/                      # Objects that need the controllers' CRDs
+│       ├── base/
+│       └── lab/
+└── apps/
+    ├── base/ims/                     # HelmReleases and data objects of the IMS
+    └── lab/                          # Lab values (domain, IPs, subscribers)
+```
+
+The `base`/`lab` split costs little with one cluster, and it is what lets a
+second cluster (for example a multi-node one) reuse every component with its
+own values.
+
+## Git model
+
+Both repositories use **merge commits only, never squash**, and
+[Conventional Commits](https://www.conventionalcommits.org/). Full rules are
+in [Development: Git workflow](../development.md#git-workflow). In short:
+
+| | `k5g` | `k5g-gitops` |
+| --- | --- | --- |
+| Long-lived branches | `main` (releases), `dev` (integration) | `main` only: the folder per cluster replaces branch per environment |
+| Topic branches | `feat/`, `fix/`, `chore/`, `docs/`, `cicd/`, from `dev` | Short branches from `main` |
+| Commit style | `feat: Add kamailio chart` | Scope = cluster: `feat(lab): Deploy PyHSS` |
+| Release tags | `vX.Y.Z` on `main` (`v0.2.0` closes Phase 2), optional `vX.Y.Z-rc.N` | `vX.Y.Z` at phase close, matching `k5g` |
+| Chart tags | `<chart>-<version>` (for example `kamailio-0.3.1`), created by CI | None |
+
+Tags are annotated and never moved or deleted. A chart's `version` in
+`Chart.yaml` follows SemVer and is bumped on **every** change to the chart;
+`appVersion` is the version of the software it deploys.
+
+## How charts reach the cluster
+
+Two stages. Stage 1 lets the work start without CI; stage 2 is the target and
+part of the Phase 2 definition of done.
+
+| Stage | Chart source in Flux | Versioning |
+| --- | --- | --- |
+| 1. Development | `GitRepository` on `k5g`, branch `dev`, path `charts/<name>` | `reconcileStrategy: ChartVersion`: Flux only rebuilds the release when `version` in `Chart.yaml` changes, which enforces the bump rule |
+| 2. Target | CI packages each chart and pushes it as an OCI artifact to GHCR; `k5g-gitops` pins the exact version | Changing what runs = a commit in `k5g-gitops`, reviewable and revertible |
+
+Stage 2 is the production pattern: the gitops repository never follows a
+branch, it pins artifacts.
+
+## Bootstrap
+
+Flux is installed **without** `flux bootstrap`:
+
+1. The Flux manifests are generated once with `flux install --export` and
+   `flux create source git ... --export`, and committed to
+   `k5g-gitops/clusters/lab/flux-system/`.
+2. A new Ansible role, `flux`, runs after `control_plane` and applies those
+   manifests from the public repository, pinned to a Git tag or commit.
+3. From then on, Flux reconciles everything else from Git.
+
+**Why not `flux bootstrap github`:** it needs a GitHub token with write
+access, and it writes a deploy key into the repository. That breaks the
+Phase 1 promise: anyone can clone and build the lab. Flux in this lab only
+reads, so it needs no credentials at all. The trade-off: upgrading Flux means
+regenerating the manifests by hand (with bootstrap it is the same command
+again).
+
+`make up` keeps working as before and, at the end, the cluster converges to
+what `k5g-gitops` declares.
+
+## Platform components
+
+Installed by Flux, from `infrastructure/`, before any IMS component.
+
+| Component | Version | Role in the lab |
+| --- | --- | --- |
+| Flux | v2.10.2 | GitOps controllers |
+| local-path-provisioner | v0.0.39 | Dynamic `PersistentVolume`s on the node's disk; default `StorageClass` |
+| External Secrets Operator | chart 2.15.0 | Syncs secrets from Vault into Kubernetes `Secret`s |
+| Vault | 2.2.2 (chart 0.35.0) | Source of truth for every secret |
+| mariadb-operator | 26.10.2 | Manages MariaDB instances, databases, users and grants as CRs |
+
+### local-path-provisioner
+
+The cluster has no storage provisioner today, so any `PersistentVolumeClaim`
+stays `Pending`. local-path-provisioner fills the gap for a single node:
+
+1. A pod creates a PVC with `storageClassName: local-path` (or none, once it
+   is the default class).
+2. The class uses `volumeBindingMode: WaitForFirstConsumer`, so nothing
+   happens until the scheduler picks a node for the pod.
+3. The provisioner then runs a short-lived **helper pod** on that node, which
+   creates a directory under `/opt/local-path-provisioner/`.
+4. It creates a `hostPath` PV for that directory, with a `nodeAffinity` to
+   the node, and binds it to the PVC.
+5. When the PVC is deleted, reclaim policy `Delete` runs another helper pod
+   that removes the directory.
+
+Limits to keep in mind: `ReadWriteOnce` only, the requested size is **not
+enforced** (a volume can fill the node's disk), and the data dies with the
+node. That is acceptable for a disposable lab and it is why production
+clusters use a real CSI driver instead.
+
+The upstream Helm chart is not published to a chart repository, only kept in
+the upstream Git repository (`deploy/chart/local-path-provisioner`), so Flux
+reads it through a `GitRepository` pinned to the `v0.0.39` tag.
+
+### Vault and External Secrets
+
+```text
+Vault (KV v2)  ──►  ClusterSecretStore  ──►  ExternalSecret  ──►  Secret  ──►  pod
+ source of truth     how ESO reaches Vault    what to fetch       created by ESO
+                     (Kubernetes auth)
+```
+
+- Vault stores its data with integrated storage (Raft) on a local-path
+  volume, so secrets survive a pod restart.
+- ESO authenticates to Vault with the Kubernetes auth method (its service
+  account token), not with a static token.
+- Each component declares the `ExternalSecret`s it needs in `k5g-gitops`.
+  The `Secret` objects themselves never appear in Git.
+
+**Unsealing, lab only.** A Vault server starts sealed after every restart,
+including every VM reboot, and a person normally unseals it. That would
+break the reboot test of the definition of done. The lab uses a small tool
+of our own, `tools/vault-bootstrap`, running as a Deployment next to Vault.
+It loops, and on each pass it:
+
+1. initializes Vault if needed (one key share), and stores the unseal key
+   and the root token in a Kubernetes `Secret` in the `vault` namespace;
+2. unseals Vault when it is sealed;
+3. ensures the configuration: KV v2 engine, Kubernetes auth, the ESO policy
+   and role;
+4. generates any lab password that does not exist yet (MariaDB users and
+   similar), and never overwrites an existing one.
+
+Keeping the unseal key inside the cluster it protects defeats the purpose
+of sealing. This is acceptable only because the lab is disposable and holds
+no real secrets; production uses auto-unseal with a cloud KMS or an HSM. The
+tool is also, in miniature, a reconcile loop: a useful warm-up for the Phase 3
+operator.
+
+Vault is licensed under the BSL since 2023. Personal and lab use is allowed.
+[OpenBao](https://openbao.org/) (MPL, v2.7.3) is the open source fork with the
+same API, and a drop-in alternative if the license ever matters.
+
+### mariadb-operator
+
+Instead of a database chart, the lab declares databases as custom resources:
+a `MariaDB` object for the server, and `Database`, `User` and `Grant` objects
+per consumer. Passwords come from `Secret`s created by ESO.
+
+There is **one MariaDB instance** shared by the IMS, with a separate database
+and user per network function. A production network gives each function its
+own instance; one instance saves memory on an 8 GiB VM, and the per-function
+users keep the access boundaries.
+
+Consumers:
+
+| Database | Used by | Content |
+| --- | --- | --- |
+| `pyhss` | PyHSS | Subscribers, authentication vectors, IMS profiles |
+| `icscf` | Kamailio I-CSCF | The list of S-CSCFs and their capabilities |
+
+The P-CSCF and S-CSCF keep their registration state in memory. A restart
+forces the user agents to register again, which is fine for a lab.
+
+## IMS components
+
+```text
+ Host 192.168.56.1               Node k8s-master 192.168.56.10
+ ─────────────────               ───────────────────────────────────────────────
+                                 host network
+ UE (SIPp, softphone) ── SIP ──► P-CSCF :5060 ──── ng ────► RTPEngine
+                      ◄─ RTP ──────────────────────────────► UDP 20000-20100
+                                   │
+                                 ──┼─────────────────────────────────────────────
+                                   │ SIP         pod network, namespace ims
+                                   ▼
+                                 I-CSCF :4060 ── Cx ──┐
+                                   │                  ▼
+                                   │ SIP            PyHSS :3868 ──► MariaDB
+                                   ▼                  ▲    └──────► Valkey
+                                 S-CSCF :6060 ── Cx ──┘
+
+                                 ims-dns (CoreDNS) resolves the IMS domain
+```
+
+The drawing shows the REGISTER path. After registration, the P-CSCF sends
+requests straight to the S-CSCF recorded for the user.
+
+| Function | Software | Image | Chart |
+| --- | --- | --- | --- |
+| P-CSCF | Kamailio 6.1.6 | `ghcr.io/kamailio/kamailio:6.1.6-trixie` | `charts/kamailio` (role `pcscf`) |
+| I-CSCF | Kamailio 6.1.6 | same | `charts/kamailio` (role `icscf`) |
+| S-CSCF | Kamailio 6.1.6 | same | `charts/kamailio` (role `scscf`) |
+| HSS | PyHSS 2.0.2 | Own build, `images/pyhss` | `charts/pyhss` |
+| Media relay | RTPEngine 12.5.1.31 | Own build, `images/rtpengine` | `charts/rtpengine` |
+| IMS DNS | CoreDNS | Upstream | Upstream CoreDNS chart, values in `k5g-gitops` |
+| PyHSS cache and queue | Valkey 9.2.2 | `valkey/valkey:9.2.2` | To be decided (see [Open questions](#open-questions)) |
+| Database | MariaDB | Chosen by mariadb-operator | CRs in `k5g-gitops` |
+
+### Kamailio: P-CSCF, I-CSCF and S-CSCF
+
+The three CSCFs are the same program with different modules and routing
+logic. One chart deploys any of them: the `role` value selects the
+configuration, and `k5g-gitops` declares three releases of the same chart.
+
+- **P-CSCF** (port 5060): the UE's first contact. It anchors media in
+  RTPEngine, remembers which UE registered through it, and forwards to the
+  I-CSCF (on REGISTER) or to the S-CSCF recorded at registration.
+- **I-CSCF** (port 4060): the entry point of the home network. It asks the
+  HSS which S-CSCF serves a user (UAR/UAA for REGISTER, LIR/LIA for calls)
+  and forwards there.
+- **S-CSCF** (port 6060): the registrar and the session controller. It
+  fetches authentication vectors from the HSS (MAR/MAA), challenges the UE,
+  stores the registration (SAR/SAA), and routes calls between users.
+
+The official Kamailio image already ships the IMS modules (`cdp`,
+`cdp_avp`, `ims_auth`, `ims_icscf`, `ims_registrar_scscf`,
+`ims_registrar_pcscf`, `ims_usrloc_*`, `ims_isc`, `ims_dialog`,
+`db_mysql`, `rtpengine`, `tls`), so no own Kamailio image is needed. The
+configuration starts from Kamailio's `misc/examples/ims` and from
+[docker_open5gs](https://github.com/herlesupreeth/docker_open5gs). Files
+derived from them keep their upstream license header and attribution.
+
+### PyHSS
+
+[PyHSS](https://github.com/pyhss/pyhss) is a Python HSS. Version 2.0.2 is a
+set of services that talk through Redis: `diameter` (the Diameter peer on
+port 3868), `hss` (the logic), `api` (REST with Swagger on port 8080),
+`metrics`, `log` and `geored`. It stores subscribers through SQLAlchemy, so
+it can use MariaDB instead of its default SQLite. Valkey, the BSD-licensed
+fork of Redis, provides the Redis protocol.
+
+The code implements the Cx answers the CSCFs need: UAA, SAA, LIA, MAA and
+RTR. For MAR it supports **Digest-AKAv1-MD5** and **Digest-MD5**.
+
+The upstream image only has a `latest` tag. `images/pyhss` builds a
+versioned image from the `2.0.2` Git tag, so every deployment is
+reproducible. PyHSS is AGPL-3.0: the image is built from unmodified public
+source, and its README says where that source is.
+
+Subscribers are created through the PyHSS REST API by
+`tools/hss-provisioner`, run as a Kubernetes Job. The list of subscribers
+(IMSI, MSISDN, IMPU) lives in `k5g-gitops`; their keys (Ki, OPc) live in
+Vault. The tool is idempotent: it creates what is missing and updates what
+differs.
+
+### RTPEngine
+
+RTPEngine relays the RTP of every call, so media crosses a known point
+whatever the UEs' addresses are. The P-CSCF drives it over the `ng`
+control protocol (UDP).
+
+There is no maintained upstream image. `images/rtpengine` packages the
+Debian trixie build (12.5.1.31). It runs in userspace mode: the kernel
+module would need building on the node.
+
+## Network design
+
+### Addressing and the IMS domain
+
+| Item | Value |
+| --- | --- |
+| PLMN | MCC 001, MNC 01 (the 3GPP test network) |
+| IMS domain | `ims.mnc001.mcc001.3gppnetwork.org` |
+| Host-facing address | `192.168.56.10` (node InternalIP, host-only network) |
+| SIP ports | P-CSCF 5060, I-CSCF 4060, S-CSCF 6060 (UDP and TCP) |
+| Diameter | 3868/TCP (PyHSS) |
+| RTP range | UDP 20000-20100, outside the NodePort range |
+
+### Why the P-CSCF and RTPEngine use `hostNetwork`
+
+The UEs run on the host and reach the cluster at `192.168.56.10`. The usual
+ways to expose a pod (NodePort, LoadBalancer) translate addresses, and SIP
+does not survive that well:
+
+- **SIP carries addresses inside the messages** (`Via`, `Contact`,
+  `Record-Route`, SDP). Behind NAT, the P-CSCF would see the translated
+  source and write the wrong addresses.
+- **RTP needs a port range.** A Service exposes individual ports, not a
+  range of hundreds.
+- **5060 is outside the NodePort range** (30000-32767).
+
+So the two functions that face the UE use `hostNetwork: true`: they bind
+directly on the node's `192.168.56.10`, which the pod learns from the
+downward API (`status.hostIP`). This is the common pattern for SBCs on
+Kubernetes when no CNI-level alternative (Multus with SR-IOV or macvlan) is
+available. Its costs: one P-CSCF per node, port conflicts are possible, and
+NetworkPolicies do not apply to host-network pods.
+
+The I-CSCF, S-CSCF, PyHSS and DNS stay on the pod network with ClusterIP
+Services: only the CSCFs and the HSS talk to them.
+
+The node firewall (`common_firewall_state`) is disabled in the lab. If it is
+enabled, the `common` role must also open 5060 and the RTP range.
+
+### IMS DNS
+
+IMS nodes find each other by name (`scscf.ims.mnc001.mcc001.3gppnetwork.org`),
+and the HSS returns the S-CSCF name in UAA. The cluster DNS cannot serve that
+domain without editing the CoreDNS configuration that kubeadm manages, and
+kubeadm resets it on upgrades.
+
+The lab runs a **second CoreDNS** (`ims-dns`) with:
+
+- a `rewrite` rule mapping `<name>.ims.mnc001.mcc001.3gppnetwork.org` to the
+  Service `<name>.ims.svc.cluster.local`, so no IP is written by hand;
+- an explicit record for `pcscf`, pointing to the node IP (it is not behind
+  a Service);
+- forwarding of every other name to the cluster DNS;
+- a **fixed ClusterIP** inside the Service CIDR (for example `10.96.0.53`,
+  away from kube-dns at `10.96.0.10`).
+
+The CSCF pods use `dnsPolicy: None` with `ims-dns` as their name server. NAPTR
+and SRV records are not needed for Phase 2: every hop is configured by name.
+
+### NetworkPolicies
+
+Once the flows work, the `ims` namespace gets a default-deny policy plus one
+allow rule per expected flow (SIP between the CSCFs, Cx to PyHSS, PyHSS to
+MariaDB and Valkey, DNS). This is the first real use of Calico's
+NetworkPolicy support.
+
+## Secrets
+
+| Secret | Created by | Consumed by |
+| --- | --- | --- |
+| Vault unseal key and root token | `vault-bootstrap` | `vault-bootstrap` only |
+| MariaDB root and per-user passwords | `vault-bootstrap` (random, generated once) | mariadb-operator, PyHSS, I-CSCF |
+| Subscriber keys (Ki, OPc) | Lab constants, written to Vault by `vault-bootstrap` | `hss-provisioner` |
+
+Test subscriber keys are not real secrets, but they go through Vault anyway,
+because the point is to practise the same path a real key would take.
+
+## Python standard
+
+`vault-bootstrap` and `hss-provisioner` are the first Python code in the
+repository. Each lives in `tools/<name>/` with its own `pyproject.toml`,
+`src/` layout, tests and Dockerfile. They follow a strict standard, set up
+with the first tool:
+
+| Area | Rule |
+| --- | --- |
+| Version | Python 3.12, the version of the project toolchain |
+| Lint | Ruff with `select = ["ALL"]`, minus only the rules that conflict with the formatter or each other, each exclusion justified in a comment |
+| Format | `ruff format` |
+| Types | Pyright in `strict` mode, no unexplained `type: ignore` |
+| Tests | pytest, coverage at or above 90 % |
+| Docstrings | Google style, on every public module, class and function |
+| Gate | pre-commit hooks locally, the same checks in CI |
+
+## Testing
+
+Tests run from the host, which plays the role of the UE network, against
+`192.168.56.10:5060`. Scenarios live in `tests/sipp/`.
+
+1. **Registration.** A SIPp REGISTER with Digest-MD5 credentials. Expected:
+   `401` with a challenge (after MAR/MAA on Cx), then `200 OK` (after
+   SAR/SAA).
+2. **Call.** Two registered UEs; one calls the other. Expected: the INVITE
+   crosses P-CSCF, S-CSCF and back, SDP is rewritten by RTPEngine, and RTP
+   flows through the node.
+3. **AKA.** The same registration with Digest-AKAv1-MD5 (SIPp supports AKA
+   credentials), the method real phones use.
+
+Capture: `tcpdump -i any` on the node sees the host-network traffic and the
+pod veth interfaces, and can stream straight into Wireshark on the host
+(`ssh ... tcpdump -w - | wireshark -k -i -`). Ports 4060 and 6060 need
+Wireshark's *Decode As SIP*.
+
+## Resource budget
+
+Rough estimate for the 8 GiB VM, to be measured with `kubectl top` as
+components land:
+
+| Group | Memory (approx.) |
+| --- | --- |
+| Kubernetes control plane and Calico | 1.8 GiB |
+| Flux, ESO, Vault, mariadb-operator, local-path | 0.9 GiB |
+| MariaDB and Valkey | 0.5 GiB |
+| PyHSS (several Python services) | 0.7 GiB |
+| Kamailio x3, RTPEngine, ims-dns | 0.4 GiB |
+| **Total** | **about 4.3 GiB** |
+
+If the estimate proves wrong, the first lever is the VM size in the
+`Vagrantfile`, then PyHSS services that the lab does not need (`geored`,
+`gsup`).
+
+## Pitfalls known in advance
+
+- **Helm templates are not YAML.** Files under `charts/*/templates/` contain
+  Go template syntax, so yamllint, the `check-yaml` hook and ansible-lint
+  reject them. Exclude that path from the three, and validate charts with
+  `helm lint` and `helm template | kubeconform` instead.
+- **Kamailio's Diameter peers are configured by FQDN.** The `cdp` module
+  must resolve the HSS name and present a matching Origin-Host and Realm.
+  A mismatch fails silently from the SIP side: the REGISTER just times out.
+- **The I-CSCF database needs its schema.** Kamailio does not create
+  tables; the chart must load the I-CSCF schema idempotently before the
+  pod starts.
+- **The P-CSCF must bind the host-only address.** The node also has the
+  VirtualBox NAT address `10.0.2.15`; binding all interfaces makes Kamailio
+  advertise the wrong one in `Via` and `Record-Route`.
+- **Digest-MD5 in PyHSS.** The code returns the subscriber's Ki as the digest
+  credential. Whether the S-CSCF treats it as a password or as HA1 is
+  confirmed with the first REGISTER, before writing the provisioning tool's
+  final data model.
+- **Vault starts sealed after every reboot.** Without `vault-bootstrap`
+  running, every `ExternalSecret` fails after `vagrant reload`.
+
+## Implementation plan
+
+Small PRs, in this order. Each one is deployed on the VM and passes the
+checks before the next starts.
+
+| # | Repository | Branch | Content |
+| --- | --- | --- | --- |
+| 1 | `k5g` | `docs/phase2-design` | This page, updated roadmap and Git workflow |
+| 2 | `k5g` | `cicd/lint-workflow` | GitHub Actions running the pre-commit hooks |
+| 3 | `k5g-gitops` | `feat/flux-system` | Repository skeleton, Flux manifests for `lab` |
+| 4 | `k5g` | `feat/flux-role` | Ansible role `flux`, applies `flux-system` from `k5g-gitops` |
+| 5 | `k5g-gitops` | `feat/platform-controllers` | local-path-provisioner, ESO, Vault, mariadb-operator |
+| 6 | `k5g` | `feat/vault-bootstrap` | `tools/vault-bootstrap`, Python standard, image built in CI |
+| 7 | `k5g-gitops` | `feat/platform-configs` | `vault-bootstrap`, `ClusterSecretStore`, default `StorageClass` |
+| 8 | `k5g` | `feat/ims-images` | `images/pyhss`, `images/rtpengine`, CI build and push to GHCR |
+| 9 | `k5g` | `feat/pyhss-chart` | `charts/pyhss`, `tools/hss-provisioner` |
+| 10 | `k5g-gitops` | `feat/ims-data-hss` | MariaDB CRs, Valkey, `ims-dns`, PyHSS and subscribers |
+| 11 | `k5g` | `feat/kamailio-chart` | `charts/kamailio` with the I-CSCF and S-CSCF roles |
+| 12 | `k5g-gitops` | `feat/ims-icscf-scscf` | I-CSCF and S-CSCF releases |
+| 13 | `k5g` | `feat/pcscf-rtpengine` | P-CSCF role, `charts/rtpengine` |
+| 14 | `k5g-gitops` | `feat/ims-pcscf-rtpengine` | P-CSCF and RTPEngine releases |
+| 15 | `k5g` | `test/sipp-scenarios` | Registration, call and AKA scenarios; capture guide |
+| 16 | `k5g-gitops` | `feat/network-policies` | Default deny and allowed flows in `ims` |
+| 17 | both | `cicd/oci-charts` | Stage 2: charts published to GHCR, versions pinned in `k5g-gitops` |
+| 18 | both | release | `v0.2.0` |
+
+## Open questions
+
+Decided during implementation, and recorded here when they are:
+
+- **Valkey packaging.** The official `valkey-io` Helm chart if it fits,
+  otherwise a minimal chart of our own. Bitnami charts are avoided since the
+  2025 change in how Bitnami distributes images.
+- **Digest-MD5 credential format** in PyHSS (see
+  [Pitfalls](#pitfalls-known-in-advance)).
+- **Measured resource use** against the [budget](#resource-budget).
