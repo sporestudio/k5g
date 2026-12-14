@@ -74,7 +74,8 @@ k5g/
         ├── common/           # OS preparation
         ├── containerd/       # Container runtime (CRI)
         ├── kubernetes/       # kubelet, kubeadm, kubectl, crictl
-        └── control_plane/    # kubeadm init, kubeconfig, Calico
+        ├── control_plane/    # kubeadm init, kubeconfig, Calico
+        └── flux/             # flux CLI and the Flux bootstrap from k5g-gitops
 ```
 
 Planned, not created yet: for Phase 2
@@ -85,7 +86,10 @@ Phase 3 `operator/`. See the [Phase 2 design](docs/ims/design.md#layout-of-k5g).
 A second repository, [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops),
 cloned next to this one (`../k5g-gitops`), declares what Flux deploys in each
 cluster (`clusters/lab/`, `infrastructure/`, `apps/`). It is public and
-must never contain secrets.
+must never contain secrets. It has its own `AGENTS.md` and `.claude/` rules:
+follow them when you work there. The `flux` role installs Flux from it once;
+from then on Flux manages itself from its `main` branch
+([Role: flux](docs/roles/flux.md)).
 
 ## Stack
 
@@ -96,6 +100,7 @@ must never contain secrets.
 | Kubernetes | 1.37 | kubeadm, packages from pkgs.k8s.io |
 | containerd | 2.x | `containerd.io` from Docker's apt repo, config format v3 |
 | Calico | v3.33.1 | Installed with the Tigera operator; provides NetworkPolicy for Phase 2 |
+| Flux | v2.10.2 | Manifests in `k5g-gitops`; the `flux` role installs it once and the CLI |
 | ansible-core | >= 2.16 (2.21 in the venv) | Collections: `community.general`, `ansible.posix` |
 
 Phase 2 components (Flux, Vault, Kamailio, PyHSS, ...) and their versions are
@@ -149,7 +154,8 @@ reference roles.
 - Where the modules in use come from:
   - `ansible.builtin`: `apt`, `assert`, `command`, `copy`, `deb822_repository`,
     `debug`, `dpkg_selections`, `file`, `get_url`, `getent`, `hostname`,
-    `meta`, `reboot`, `replace`, `set_fact`, `stat`, `systemd`, `template`, `wait_for`.
+    `meta`, `reboot`, `replace`, `set_fact`, `stat`, `systemd`, `template`,
+    `unarchive`, `wait_for`.
   - `community.general`: `modprobe`, `timezone`, `ufw`.
   - `ansible.posix`: `sysctl`.
 - Prefer native modules over `command`/`shell`. When `command` is unavoidable,

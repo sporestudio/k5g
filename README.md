@@ -69,7 +69,7 @@ k5g/
     ├── Vagrantfile
     ├── site.yml        # Main playbook
     ├── group_vars/     # Cluster-wide settings
-    └── roles/          # common, containerd, kubernetes, control_plane
+    └── roles/          # common, containerd, kubernetes, control_plane, flux
 ```
 
 ## Documentation

@@ -139,8 +139,17 @@ Flux is installed **without** `flux bootstrap`:
    `flux create source git ... --export`, and committed to
    `k5g-gitops/clusters/lab/flux-system/`.
 2. A new Ansible role, `flux`, runs after `control_plane` and applies those
-   manifests from the public repository, pinned to a Git tag or commit.
-3. From then on, Flux reconciles everything else from Git.
+   manifests, read from `main` of the public repository, once: on the first
+   install, or if Flux is missing.
+3. From then on, Flux reconciles everything else from Git, itself included:
+   `gotk-sync.yaml` follows `main`, and `flux-system/` is part of what it
+   applies. Ansible never re-applies its copy, which would roll back a Flux
+   upgrade made in Git.
+
+The bootstrap reads `main`, not a pinned tag: the manifests only matter on
+the first install, and Flux replaces them with whatever `main` holds a
+minute later. Pinning them would only make the two disagree. See
+[Role: flux](../roles/flux.md).
 
 **Why not `flux bootstrap github`:** it needs a GitHub token with write
 access, and it writes a deploy key into the repository. That breaks the
