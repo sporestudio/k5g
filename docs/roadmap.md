@@ -60,7 +60,7 @@ Planned outcomes:
 
 - [x] Phase 2 design written
 - [x] CI running the lint hooks
-- [ ] Flux installed by Ansible and syncing [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops)
+- [x] Flux installed by Ansible and syncing [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops)
 - [ ] Platform components running, secrets flowing from Vault
 - [ ] HSS with test subscribers
 - [ ] SIP registration with Digest-MD5, then AKA

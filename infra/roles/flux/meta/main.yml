@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  author: "Jorge Rodríguez Castillo"
+  description: "Install the flux CLI and bootstrap Flux from a GitOps repository"
+  license: "MIT"
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+  galaxy_tags:
+    - kubernetes
+    - flux
+    - gitops
+
+dependencies:
+  - role: control_plane

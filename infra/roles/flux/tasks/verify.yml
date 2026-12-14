@@ -1,0 +1,43 @@
+---
+- name: Wait for the Flux controllers to be available
+  ansible.builtin.command: >-
+    {{ flux_kubectl }} wait --for=condition=Available deployments --all
+    -n {{ flux_namespace }} --timeout={{ flux_ready_timeout }}s
+  changed_when: false
+
+# Ready means the source fetched the repository and the Kustomization
+# applied it. Both report the reason when they are not.
+- name: Wait for the GitOps repository to sync
+  ansible.builtin.command: >-
+    {{ flux_kubectl }} wait --for=condition=Ready --timeout={{ flux_ready_timeout }}s
+    -n {{ flux_namespace }}
+    gitrepository/{{ flux_sync_name }} kustomization/{{ flux_sync_name }}
+  changed_when: false
+
+# Checks the Kubernetes version, the controllers and the CRDs, and warns
+# when the CLI and the controllers differ in version.
+- name: Run flux check
+  ansible.builtin.command: "{{ flux_cli_link }} check --kubeconfig {{ flux_kubeconfig }}"
+  register: flux_check
+  changed_when: false
+
+- name: Read flux CLI version
+  ansible.builtin.command: "{{ flux_cli_link }} version --client -o json"
+  register: flux_cli_version
+  changed_when: false
+
+- name: Check flux CLI version
+  ansible.builtin.assert:
+    that:
+      - (flux_cli_version.stdout | from_json).flux == 'v' ~ flux_version
+    fail_msg: "flux CLI is {{ (flux_cli_version.stdout | from_json).flux }}, expected v{{ flux_version }}"
+    quiet: true
+
+- name: Read Flux sync summary
+  ansible.builtin.command: "{{ flux_cli_link }} get all -A --kubeconfig {{ flux_kubeconfig }}"
+  register: flux_summary
+  changed_when: false
+
+- name: Show verify summary
+  ansible.builtin.debug:
+    var: flux_summary.stdout_lines

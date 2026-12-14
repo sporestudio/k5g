@@ -7,3 +7,4 @@
     - containerd
     - kubernetes
     - control_plane
+    - flux

@@ -52,13 +52,15 @@ the project's `ansible-playbook`. The steps are:
 1. Vagrant downloads the `ubuntu/jammy64` box (first time only) and creates
    the `k8s-master` VM with two network interfaces: NAT and host-only
    `192.168.56.10`.
-2. Vagrant runs `infra/site.yml`, which applies four roles in order:
+2. Vagrant runs `infra/site.yml`, which applies five roles in order:
    1. `common` upgrades the system (and reboots if a new kernel was installed),
       loads kernel modules, sets sysctl parameters and disables swap.
    2. `containerd` installs and configures the container runtime.
    3. `kubernetes` installs kubelet, kubeadm, kubectl and crictl.
    4. `control_plane` runs `kubeadm init`, installs Calico and waits until
       everything is ready.
+   5. `flux` installs Flux, which then deploys what
+      [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops) declares.
 3. Each role ends with verification tasks. If the play finishes without
    errors, the cluster is up.
 

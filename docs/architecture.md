@@ -105,6 +105,7 @@ locally and never encapsulated.
 | CoreDNS | Deployment | `kube-system` | `kubeadm init` |
 | Tigera operator | Deployment | `tigera-operator` | `control_plane` role |
 | calico-node, calico-typha, calico-kube-controllers, csi-node-driver | DaemonSets / Deployments | `calico-system` | Tigera operator, from the `Installation` resource |
+| source-, kustomize-, helm- and notification-controller | Deployments | `flux-system` | `flux` role once, then Flux itself from `k5g-gitops` |
 
 There is no control-plane taint on the node (`untaint_control_plane: true`),
 so regular workloads are scheduled on it.
@@ -119,6 +120,7 @@ so regular workloads are scheduled on it.
 | pause (sandbox) image | 3.10.2 | `roles/containerd/defaults` → `containerd_sandbox_image` |
 | crictl (cri-tools) | latest in the Kubernetes repo | `roles/kubernetes/vars` |
 | Calico | v3.33.1 | `roles/control_plane/defaults` → `control_plane_calico_version` |
+| Flux | v2.10.2 | `k5g-gitops` (`clusters/lab/flux-system/`); the CLI in `roles/flux/defaults` → `flux_version` |
 
 These versions depend on each other. See
 [Configuration](configuration.md#change-the-kubernetes-version) before
@@ -136,12 +138,13 @@ flowchart LR
     containerd["containerd<br/>repo · install · config<br/>service · verify"]
     kubernetes["kubernetes<br/>repo · install · crictl<br/>kubelet · verify"]
     control_plane["control_plane<br/>kubeadm init · kubeconfig<br/>Calico · verify"]
+    flux["flux<br/>CLI · bootstrap<br/>verify"]
 
-    common --> containerd --> kubernetes --> control_plane
+    common --> containerd --> kubernetes --> control_plane --> flux
 ```
 
 Each role also declares the previous one as a dependency in `meta/main.yml`
-(`control_plane` → `kubernetes` → `containerd` → `common`). Ansible runs a
+(`flux` → `control_plane` → `kubernetes` → `containerd` → `common`). Ansible runs a
 dependency only once per play, so listing the roles explicitly in `site.yml`
 does not duplicate any work.
 
@@ -150,6 +153,8 @@ The two steps that are not idempotent by nature have explicit guards:
 - `kubeadm init` only runs while `/etc/kubernetes/admin.conf` does not exist.
 - `kubectl apply` for Calico only runs when the downloaded manifests or the
   rendered `Installation` change, or when the object does not exist yet.
+- `kubectl apply` for Flux only runs on the first install, or when Flux is
+  missing. After that, Flux manages itself from Git.
 
 ## Files the playbook manages on the node
 
@@ -166,6 +171,8 @@ The two steps that are not idempotent by nature have explicit guards:
 | `/etc/kubernetes/addons/calico/<version>/` | Calico CRDs and operator manifests | control_plane |
 | `/etc/kubernetes/addons/calico/installation.yaml` | Calico `Installation` resource | control_plane |
 | `~vagrant/.kube/config` | Copy of `admin.conf` | control_plane |
+| `/opt/flux/<version>/`, `/usr/local/bin/flux` | flux CLI and its link | flux |
+| `/etc/kubernetes/addons/flux/` | Flux bootstrap manifests, as first downloaded | flux |
 
 kubeadm itself writes `/etc/kubernetes/{admin,kubelet,controller-manager,scheduler,super-admin}.conf`,
 `/etc/kubernetes/pki/`, `/etc/kubernetes/manifests/` and

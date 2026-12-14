@@ -1,0 +1,38 @@
+---
+- name: Create flux CLI directory
+  ansible.builtin.file:
+    path: "{{ flux_cli_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# The checksum comes from the release's checksums file: get_url picks the
+# line of this archive and fails on a mismatch.
+- name: Download flux CLI archive
+  ansible.builtin.get_url:
+    url: "{{ flux_cli_release_url }}/{{ flux_cli_archive }}"
+    dest: "{{ flux_cli_dir }}/{{ flux_cli_archive }}"
+    checksum: "sha256:{{ flux_cli_release_url }}/flux_{{ flux_version }}_checksums.txt"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Unpack flux CLI
+  ansible.builtin.unarchive:
+    src: "{{ flux_cli_dir }}/{{ flux_cli_archive }}"
+    dest: "{{ flux_cli_dir }}"
+    remote_src: true
+    include: [flux]
+    creates: "{{ flux_cli_dir }}/flux"
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Link flux CLI into the PATH
+  ansible.builtin.file:
+    src: "{{ flux_cli_dir }}/flux"
+    dest: "{{ flux_cli_link }}"
+    state: link
+    owner: root
+    group: root

@@ -67,7 +67,9 @@ YAML guesses types. Quote any value whose type matters:
 ## GitOps (`k5g-gitops`)
 
 - Flux objects pin exact versions: `HelmRelease` chart versions, `GitRepository` tags or commits. No branches, except
-  stage 1 charts from `k5g` `dev` with `reconcileStrategy: ChartVersion`.
+  `flux-system` itself (`main` of `k5g-gitops`) and stage 1 charts from `k5g` `dev` with
+  `reconcileStrategy: ChartVersion`.
+- `k5g-gitops` has its own `AGENTS.md` and `.claude/rules/manifests.md`: they win for files in that repository.
 - Order dependencies with `dependsOn` (Flux `Kustomization` and `HelmRelease`), not with retries.
 - Lab-specific values go under `clusters/lab/` or `*/lab/` overlays; `base/` stays cluster-agnostic.
 - The repo is public: no `Secret` objects, only `ExternalSecret`s that reference Vault paths.

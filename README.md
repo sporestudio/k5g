@@ -65,11 +65,12 @@ k5g/
 ├── Makefile            # Entry point: setup, up, provision, verify, lint, destroy
 ├── pyproject.toml      # Python dev dependencies (Poetry)
 ├── docs/               # Project documentation
+├── images/             # Container images: PyHSS, RTPEngine
 └── infra/              # Phase 1: Vagrant + Ansible
     ├── Vagrantfile
     ├── site.yml        # Main playbook
     ├── group_vars/     # Cluster-wide settings
-    └── roles/          # common, containerd, kubernetes, control_plane
+    └── roles/          # common, containerd, kubernetes, control_plane, flux
 ```
 
 ## Documentation

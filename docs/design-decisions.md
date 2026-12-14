@@ -187,7 +187,9 @@ takes two PRs (chart, then the version bump in `k5g-gitops`).
 8 GiB VM, and its HelmRelease objects map one to one to Helm releases.
 Skipping `flux bootstrap` means the cluster only needs read access to a
 public repository: no token, no deploy key, and anyone can still build the
-lab from a clone.
+lab from a clone. Ansible applies the manifests only on the first install;
+after that Flux manages itself from Git, so an upgrade is a PR in
+`k5g-gitops`.
 
 **Trade-off:** no web UI, and Flux upgrades mean regenerating its manifests
 by hand.

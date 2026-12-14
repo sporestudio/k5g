@@ -61,6 +61,7 @@ k5g/
 ├── .github/                  # CI workflows, issue forms
 ├── docs/                     # Documentation (index: docs/README.md)
 │   └── roles/                # One reference page per Ansible role
+├── images/                   # Phase 2: images of upstream software (pyhss, rtpengine)
 └── infra/                    # Phase 1
     ├── Vagrantfile           # VM k8s-master: 4 vCPU, 8 GiB, 192.168.56.10
     ├── ansible.cfg
@@ -74,18 +75,22 @@ k5g/
         ├── common/           # OS preparation
         ├── containerd/       # Container runtime (CRI)
         ├── kubernetes/       # kubelet, kubeadm, kubectl, crictl
-        └── control_plane/    # kubeadm init, kubeconfig, Calico
+        ├── control_plane/    # kubeadm init, kubeconfig, Calico
+        └── flux/             # flux CLI and the Flux bootstrap from k5g-gitops
 ```
 
-Planned, not created yet: for Phase 2
-`charts/` (our Helm charts), `images/` (Dockerfiles packaging upstream
-software), `tools/` (our own code, Python), `tests/` (SIPp scenarios); for
-Phase 3 `operator/`. See the [Phase 2 design](docs/ims/design.md#layout-of-k5g).
+`images/` holds the Dockerfiles that package upstream software (PyHSS,
+RTPEngine); see [its README](images/README.md) for the tag and pinning rules.
+Planned, not created yet: for Phase 2 `charts/` (our Helm charts), `tools/`
+(our own code, Python), `tests/` (SIPp scenarios); for Phase 3 `operator/`. See the [Phase 2 design](docs/ims/design.md#layout-of-k5g).
 
 A second repository, [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops),
 cloned next to this one (`../k5g-gitops`), declares what Flux deploys in each
 cluster (`clusters/lab/`, `infrastructure/`, `apps/`). It is public and
-must never contain secrets.
+must never contain secrets. It has its own `AGENTS.md` and `.claude/` rules:
+follow them when you work there. The `flux` role installs Flux from it once;
+from then on Flux manages itself from its `main` branch
+([Role: flux](docs/roles/flux.md)).
 
 ## Stack
 
@@ -96,6 +101,7 @@ must never contain secrets.
 | Kubernetes | 1.37 | kubeadm, packages from pkgs.k8s.io |
 | containerd | 2.x | `containerd.io` from Docker's apt repo, config format v3 |
 | Calico | v3.33.1 | Installed with the Tigera operator; provides NetworkPolicy for Phase 2 |
+| Flux | v2.10.2 | Manifests in `k5g-gitops`; the `flux` role installs it once and the CLI |
 | ansible-core | >= 2.16 (2.21 in the venv) | Collections: `community.general`, `ansible.posix` |
 
 Phase 2 components (Flux, Vault, Kamailio, PyHSS, ...) and their versions are
@@ -149,7 +155,8 @@ reference roles.
 - Where the modules in use come from:
   - `ansible.builtin`: `apt`, `assert`, `command`, `copy`, `deb822_repository`,
     `debug`, `dpkg_selections`, `file`, `get_url`, `getent`, `hostname`,
-    `meta`, `reboot`, `replace`, `set_fact`, `stat`, `systemd`, `template`, `wait_for`.
+    `meta`, `reboot`, `replace`, `set_fact`, `stat`, `systemd`, `template`,
+    `unarchive`, `wait_for`.
   - `community.general`: `modprobe`, `timezone`, `ufw`.
   - `ansible.posix`: `sysctl`.
 - Prefer native modules over `command`/`shell`. When `command` is unavoidable,
@@ -308,6 +315,9 @@ Firm points:
   excluded from yamllint, `check-yaml` and ansible-lint, and validated with
   `helm lint` and `helm template | kubeconform`.
 - Pin every image and chart to an exact version. No `latest`.
+- Our images (`images/<name>/`) are tagged `<upstream>-r<N>` from their
+  `VERSION` file. Tags are immutable: any change to a published image bumps
+  the revision. Base images are pinned by digest.
 - Python code in `tools/` follows the strict standard in the
   [design](docs/ims/design.md#python-standard): Ruff with all rules, Pyright
   strict, pytest with at least 90 % coverage.

@@ -56,6 +56,18 @@ repos:
     hooks:
       - id: pyright
 
+  # Dockerfiles under images/: pinned bases, apt hygiene, shell pitfalls.
+  - repo: https://github.com/AleksaC/hadolint-py
+    rev: v2.16.1
+    hooks:
+      - id: hadolint
+
+  # Shell scripts (images/*/smoke-test.sh).
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+
   # commit-msg stage: Conventional Commits with the project's types. Merge
   # commits pass (no --strict), since PRs are merged with merge commits.
   - repo: https://github.com/compilerla/conventional-pre-commit

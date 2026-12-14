@@ -11,3 +11,15 @@ updates:
     labels: [ci]
     commit-message:
       prefix: ci
+
+  # Base image digests of images/*/Dockerfile. The PR must also bump the
+  # image's VERSION revision (images/README.md); the Images workflow fails
+  # until it does.
+  - package-ecosystem: docker
+    directories: ["/images/*"]
+    target-branch: dev
+    schedule:
+      interval: weekly
+    labels: [ci]
+    commit-message:
+      prefix: chore

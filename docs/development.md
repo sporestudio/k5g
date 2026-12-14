@@ -41,6 +41,8 @@ The pre-commit hooks ([`.pre-commit-config.yaml`](../.pre-commit-config.yaml)):
 | markdownlint-cli2 | [`.markdownlint.yml`](../.markdownlint.yml): 160-character lines, inline HTML allowed |
 | ruff-check, ruff-format | `[tool.ruff]` in [`pyproject.toml`](../pyproject.toml): every rule enabled, Google docstrings, 120-character lines; each exclusion has its reason in a comment |
 | pyright | `[tool.pyright]` in [`pyproject.toml`](../pyproject.toml): strict mode |
+| hadolint | Dockerfiles: pinned base images, apt hygiene, shell pitfalls. Exceptions are inline `# hadolint ignore=` comments with their reason |
+| shellcheck | Shell scripts, such as the image smoke tests |
 
 A `commit-msg` hook (conventional-pre-commit) rejects commit messages that
 are not [Conventional Commits](https://www.conventionalcommits.org/) with the
@@ -53,9 +55,12 @@ CI runs on every pull request into `dev` or `main`:
 | [`lint.yml`](../.github/workflows/lint.yml) | pre-commit hooks | Every hook on every file, with the versions from `poetry.lock` (also on pushes to `dev` and `main`) |
 | [`lint.yml`](../.github/workflows/lint.yml) | Playbook syntax | `make syntax`: parses the playbook and resolves roles and collections, without a VM |
 | [`conventions.yml`](../.github/workflows/conventions.yml) | PR title and commit messages | The PR title (it goes into the merge commit) and every commit of the PR, with the same commit-msg hook |
+| [`images.yml`](../.github/workflows/images.yml) | one per image | Only when `images/` changes: builds each image, runs its `smoke-test.sh`, and fails if a published image changed without a new `VERSION`. On `dev`, pushes tags that do not exist yet to GHCR ([Images](../images/README.md)) |
 
 [Dependabot](../.github/dependabot.yml) opens a weekly PR when a GitHub
-Action used by the workflows has a new version. CI does not run the playbook
+Action used by the workflows, or the base image of an image under `images/`,
+has a new version. A base image bump also needs a new image revision in
+`VERSION`; the Images workflow fails until it has one. CI does not run the playbook
 against a VM: the [definition of done](#definition-of-done-for-a-role) still
 needs a run on the lab.
 

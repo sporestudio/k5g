@@ -37,6 +37,29 @@ Useful flags:
 - `--list-tasks` and `--list-tags` show what would run.
 - `-v` to `-vvv` print more detail.
 
+## GitOps with Flux
+
+Everything after Phase 1 reaches the cluster through Flux, from `main` of
+[`k5g-gitops`](https://github.com/sporestudio/k5g-gitops). The `flux` role
+installs it once ([Role: flux](roles/flux.md)). To change what runs, open a PR
+in `k5g-gitops`. Once it is merged, Flux applies it within a minute or so.
+A change made by hand with `kubectl` is reverted at the next reconciliation.
+
+On the VM (`make ssh`), the `flux` CLI is installed:
+
+```bash
+flux get all -A                                  # every Flux object and its state
+flux tree kustomization flux-system              # what a Kustomization applied
+flux events -A                                   # recent reconciliations and errors
+flux logs --level=error                          # controller errors
+flux reconcile kustomization flux-system --with-source   # sync now, do not wait
+flux suspend kustomization <name>                # stop reconciling, to debug by hand
+flux resume kustomization <name>                 # hand it back to Flux
+```
+
+Flux itself is upgraded from `k5g-gitops` as well (its README, "Upgrade
+Flux"). Then bump `flux_version` in the role so the CLI matches.
+
 ## VM lifecycle
 
 | Action | Command (from `infra/`) | Cluster state afterwards |
