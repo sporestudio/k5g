@@ -5,8 +5,8 @@ one and ends with a milestone tag.
 
 | Phase | Milestone | Status |
 | --- | --- | --- |
-| 1. Infrastructure | `v0.1.0` | Complete (tag pending) |
-| 2. Telco workloads on Kubernetes | `v0.2.0` | Planned |
+| 1. Infrastructure | `v0.1.0` | Complete, released |
+| 2. Telco workloads on Kubernetes | `v0.2.0` | In progress |
 | 3. Kubernetes operator in Go | `v0.3.0` | Planned |
 
 ## Phase 1: Infrastructure
@@ -28,7 +28,7 @@ Done:
 
 ### Known gaps
 
-Small items left before tagging `v0.1.0`, or soon after:
+Small items left after `v0.1.0`:
 
 - **CI workflow.** There is no `.github/workflows/lint.yml` yet, so the lint
   hooks only run locally.
@@ -43,24 +43,34 @@ Small items left before tagging `v0.1.0`, or soon after:
 
 ## Phase 2: Telco workloads on Kubernetes
 
-**Goal:** run a functional IMS core on the Phase 1 cluster, and learn what is
-specific about orchestrating telco workloads on Kubernetes.
+**Goal:** run a functional IMS core on the Phase 1 cluster, deployed with
+Helm charts and GitOps (Flux) the way production telco platforms are, and
+learn what is specific about orchestrating telco workloads on Kubernetes.
+5G is left for later.
 
-Planned components:
+The full design, including the implementation plan, is in
+[Phase 2 design](ims/design.md).
+
+Components:
 
 - **Kamailio** as P-CSCF, I-CSCF and S-CSCF (SIP signalling)
-- **RTPEngine** as the media relay / SBC (RTP)
-- **A simplified HSS** (subscriber data)
+- **PyHSS** as the HSS (Cx over Diameter)
+- **RTPEngine** as the media relay
+- **Platform:** Flux, local-path-provisioner, External Secrets Operator,
+  Vault, mariadb-operator
 
 Planned outcomes:
 
-- SIP registration and calls between test clients through the cluster.
-- SIP and RTP traffic captured and analysed with Wireshark (`tcpdump` is
-  already on the node).
-- NetworkPolicies, powered by Calico, isolating the network functions.
-
-The detailed design will be written when the phase starts. It will live in
-`ims/` and in these docs.
+- [ ] Phase 2 design written
+- [ ] CI running the lint hooks
+- [ ] Flux installed by Ansible and syncing [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops)
+- [ ] Platform components running, secrets flowing from Vault
+- [ ] HSS with test subscribers
+- [ ] SIP registration with Digest-MD5, then AKA
+- [ ] Calls between two test UEs, media through RTPEngine
+- [ ] SIP, Diameter and RTP captured and analysed with Wireshark
+- [ ] NetworkPolicies isolating the network functions
+- [ ] Charts published as OCI artifacts and pinned in `k5g-gitops`
 
 ## Phase 3: Kubernetes operator in Go
 

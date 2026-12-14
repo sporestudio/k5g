@@ -25,12 +25,13 @@ previous one and ends with a milestone tag:
 | Phase | Scope | Milestone |
 | --- | --- | --- |
 | 1. Infrastructure | kubeadm cluster on an Ubuntu VM, created with Vagrant and configured entirely with Ansible. Anyone must be able to clone the repo and get a running cluster in minutes | `v0.1.0` |
-| 2. IMS on Kubernetes | A functional IMS (Kamailio as P/I/S-CSCF, RTPEngine as SBC, simplified HSS) on the Phase 1 cluster. Goal: learn what is specific about telco workloads on Kubernetes, and analyze SIP/RTP traffic with Wireshark | `v0.2.0` |
+| 2. IMS on Kubernetes | A functional IMS (Kamailio as P/I/S-CSCF, PyHSS as HSS, RTPEngine as media relay) on the Phase 1 cluster, deployed with Helm charts and GitOps (Flux). Goal: learn what is specific about telco workloads on Kubernetes, and analyze SIP, Diameter and RTP traffic with Wireshark. 5G comes later | `v0.2.0` |
 | 3. Operator in Go | A Kubebuilder operator that automates the management of the Phase 2 IMS. Secondary goal: learn Go (the author comes from Python) | `v0.3.0` |
 
-**Current status:** Phase 1 is complete (all four roles, idempotent,
-verified on the VM); the `v0.1.0` tag is pending. Phases 2 and 3 have not
-started. Open items are tracked in
+**Current status:** Phase 1 is complete and released as `v0.1.0`. Phase 2
+is in progress: the design is written in
+[`docs/ims/design.md`](docs/ims/design.md), implementation follows its plan.
+Phase 3 has not started. Open items are tracked in
 [`docs/roadmap.md`](docs/roadmap.md#known-gaps). Keep that page and this
 section up to date when the status changes.
 
@@ -67,8 +68,15 @@ k5g/
         └── control_plane/    # kubeadm init, kubeconfig, Calico
 ```
 
-Planned, not created yet: `.github/workflows/` (CI), `ims/` (Phase 2),
-`operator/` (Phase 3).
+Planned, not created yet: `.github/workflows/` (CI), and for Phase 2
+`charts/` (our Helm charts), `images/` (Dockerfiles packaging upstream
+software), `tools/` (our own code, Python), `tests/` (SIPp scenarios); for
+Phase 3 `operator/`. See the [Phase 2 design](docs/ims/design.md#layout-of-k5g).
+
+A second repository, [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops),
+cloned next to this one (`../k5g-gitops`), declares what Flux deploys in each
+cluster (`clusters/lab/`, `infrastructure/`, `apps/`). It is public and
+must never contain secrets.
 
 ## Stack
 
@@ -80,6 +88,9 @@ Planned, not created yet: `.github/workflows/` (CI), `ims/` (Phase 2),
 | containerd | 2.x | `containerd.io` from Docker's apt repo, config format v3 |
 | Calico | v3.33.1 | Installed with the Tigera operator; provides NetworkPolicy for Phase 2 |
 | ansible-core | >= 2.16 (2.21 in the venv) | Collections: `community.general`, `ansible.posix` |
+
+Phase 2 components (Flux, Vault, Kamailio, PyHSS, ...) and their versions are
+listed in the [Phase 2 design](docs/ims/design.md#platform-components).
 
 Versions depend on each other: the Kubernetes version, the pause image and the
 Calico version must be compatible. Before pinning or bumping a version, check
@@ -260,14 +271,39 @@ Keep the docs in sync with the code, in the same branch as the change:
 | A cluster-wide variable | `docs/configuration.md` |
 | A make target or an operational procedure | `docs/operations.md` |
 | A technical choice with trade-offs | Add an entry to `docs/design-decisions.md` |
+| Phase 2 components, versions, network or plan | `docs/ims/design.md` |
 | A new known problem and its fix | `docs/troubleshooting.md` |
 | Project status or open items | `docs/roadmap.md` and the status in this file |
 
 Check that relative links and `#anchors` still resolve after renaming files
 or headings.
 
+## Phase 2 conventions
+
+The design in [`docs/ims/design.md`](docs/ims/design.md) is the reference.
+Firm points:
+
+- Everything in the cluster after Phase 1 is deployed by Flux from
+  `k5g-gitops`. Do not `kubectl apply` or `helm install` by hand, except to
+  debug; Flux reverts manual changes anyway.
+- Secrets live in Vault and reach pods through External Secrets. No secret
+  in either repository, not even a lab one.
+- Every change to a chart bumps `version` in `Chart.yaml` (SemVer).
+  `appVersion` is the version of the deployed software.
+- Files under `charts/*/templates/` are Go templates, not YAML: they are
+  excluded from yamllint, `check-yaml` and ansible-lint, and validated with
+  `helm lint` and `helm template | kubeconform`.
+- Pin every image and chart to an exact version. No `latest`.
+- Python code in `tools/` follows the strict standard in the
+  [design](docs/ims/design.md#python-standard): Ruff with all rules, Pyright
+  strict, pytest with at least 90 % coverage.
+
 ## Git workflow
 
+Full rules for both repositories, including tags and versions, are in
+[`docs/development.md`](docs/development.md#git-workflow).
+
+- **Never squash.** PRs in both repositories are merged with merge commits.
 - **Branches:** `main` holds stable releases. `dev` integrates finished work.
   Start topic branches from `dev`, with a prefix: `feat/`, `fix/`, `chore/`,
   `cicd/` or `docs/` (for example `feat/containerd-role`).
@@ -278,14 +314,18 @@ or headings.
   characters. Add a body when the reason is not obvious.
 - **Pull requests:** one topic per PR, targeting `dev`. Prefer small,
   frequent PRs. When branches depend on each other, stack them (each starts
-  from the previous one). They must then be merged in order with merge
-  commits, not squash.
+  from the previous one) and merge them in order.
+- **`k5g-gitops`:** only `main`, with short branches and PRs into it.
+  Commits use the cluster as scope: `feat(lab): Deploy PyHSS`.
+- **Before pushing,** check that the branch's PR is not already merged. A
+  merged branch is never reused: start a new one.
 - **Who merges:** the author opens and merges the PRs. Do not merge them
   yourself. When asked, provide a ready-to-paste PR description.
 - **Checks:** there is no CI and no branch protection yet, so the local hooks
   are the only gate. Run them, and the definition of done, before pushing.
 - **Milestones:** tag `main` with `v0.1.0`, `v0.2.0`, `v0.3.0` when a phase
-  is complete.
+  is complete (both repositories, same version). Tags are annotated and
+  never moved or deleted.
 
 ## How to work on a task
 
@@ -329,6 +369,9 @@ External:
 - [kubeadm configuration API (v1beta4)](https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/)
 - [containerd CRI configuration](https://github.com/containerd/containerd/blob/main/docs/cri/config.md)
 - [Calico documentation](https://docs.tigera.io/calico/latest/about/)
+- [Flux documentation](https://fluxcd.io/flux/) (Phase 2)
+- [Helm documentation](https://helm.sh/docs/) (Phase 2)
+- [PyHSS](https://github.com/pyhss/pyhss) (Phase 2)
 - [Ansible collection index](https://docs.ansible.com/ansible/latest/collections/)
 - [ansible-lint rules](https://ansible.readthedocs.io/projects/lint/rules/)
 - [Kubebuilder book](https://book.kubebuilder.io/) (Phase 3)

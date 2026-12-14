@@ -121,15 +121,50 @@ See [Testing idempotence](operations.md#testing-idempotence) for the commands.
 
 ## Git workflow
 
+The project has two repositories: `k5g` (this one) and
+[`k5g-gitops`](https://github.com/sporestudio/k5g-gitops), which declares
+what Flux deploys in each cluster (see [Phase 2 design](ims/design.md#two-repositories)).
+Both use **merge commits only, never squash**, so every commit and the
+history of each branch is kept.
+
+### `k5g`
+
 - **Branches:** `main` holds stable releases. `dev` integrates finished work.
   Topic branches start from `dev` and use a prefix: `feat/`, `fix/`,
   `chore/`, `cicd/` or `docs/` (for example `feat/containerd-role`).
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `ci:`). English,
-  first line under 72 characters, with a body when the reason is not obvious.
+  description starting with a capital letter, first line under 72
+  characters, with a body when the reason is not obvious.
 - **Pull requests:** one topic per PR, into `dev`. Prefer small, frequent PRs.
   When PRs depend on each other, stack the branches (each one starts from the
-  previous one), and merge them in order with merge commits rather than
-  squash, so the later PRs only show their own changes.
-- **Milestones:** each completed phase is tagged on `main`: `v0.1.0`
-  (Phase 1), `v0.2.0` (Phase 2), `v0.3.0` (Phase 3).
+  previous one), and merge them in order, so the later PRs only show their
+  own changes.
+- **Releases:** `dev` is merged into `main` through a PR, and `main` is
+  tagged. Release candidates (`v0.2.0-rc.1`) are optional.
+- **Hotfixes:** a `fix/` branch from `main`, merged into `main`; then `main`
+  is merged back into `dev`.
+
+### `k5g-gitops`
+
+- **Branches:** only `main`. Each cluster is a folder (`clusters/lab/`), so
+  environments are not branches. Changes go through short branches and PRs
+  into `main`, merged with merge commits.
+- **Commits:** Conventional Commits with the cluster as scope:
+  `feat(lab): Deploy PyHSS`.
+- **What a change means:** a merge into `main` is a deployment. Flux applies
+  it within its sync interval; a revert commit rolls it back.
+
+### Tags and versions
+
+| Tag | Where | When |
+| --- | --- | --- |
+| `vX.Y.Z` | `main` of `k5g` | A phase is complete: `v0.1.0` (Phase 1), `v0.2.0` (Phase 2), `v0.3.0` (Phase 3) |
+| `vX.Y.Z` | `main` of `k5g-gitops` | Same moment, same version, marking the deployment state of that release |
+| `<chart>-<version>` | `k5g` | Created by CI when a chart is published (for example `kamailio-0.3.1`) |
+
+- Tags are annotated (`git tag -a`) and never moved or deleted. A mistake is
+  fixed with a new version.
+- A chart's `version` in `Chart.yaml` follows SemVer and is bumped on every
+  change to the chart. `appVersion` is the version of the software the chart
+  deploys (for example Kamailio `6.1.6`).

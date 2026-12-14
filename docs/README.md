@@ -25,6 +25,8 @@ overview of the project, see the [main README](../README.md).
   - [control_plane](roles/control_plane.md): kubeadm init, kubeconfig, Calico
 - [Design decisions](design-decisions.md): the reasoning and trade-offs behind
   the main technical choices.
+- [Phase 2 design](ims/design.md): the IMS on Kubernetes, its platform
+  components, the GitOps model and the implementation plan.
 
 ## Contributing and planning
 
