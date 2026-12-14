@@ -6,9 +6,10 @@ PLAYBOOK  := poetry run ansible-playbook -i inventory.yml site.yml
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-10s %s\n", $$1, $$2}'
 
-setup: ## Install Python dev deps and Ansible collections
+setup: ## Install Python dev deps, Ansible collections and Git hooks
 	poetry install
 	poetry run ansible-galaxy collection install -r $(INFRA_DIR)/requirements.yml
+	poetry run pre-commit install
 
 lint: ## Run all pre-commit hooks on every file
 	pre-commit run --all-files

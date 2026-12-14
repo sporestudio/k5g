@@ -8,7 +8,7 @@ target from the repository root.
 | Target | Command it runs | Use it to |
 | --- | --- | --- |
 | `make help` | – | List the targets |
-| `make setup` | `poetry install` + `ansible-galaxy collection install -r infra/requirements.yml` | Install the tooling (once, and after dependency changes) |
+| `make setup` | `poetry install` + `ansible-galaxy collection install -r infra/requirements.yml` + `pre-commit install` | Install the tooling and the Git hooks (once, and after dependency changes) |
 | `make up` | `poetry run vagrant up` | Create and provision the VM, or boot an existing one |
 | `make provision` | `poetry run ansible-playbook -i inventory.yml site.yml` | Re-apply the whole playbook to the running VM |
 | `make verify` | same, with `--tags verify` | Re-run only the verification tasks |

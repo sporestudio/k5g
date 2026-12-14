@@ -53,3 +53,30 @@ jobs:
 
       - name: Run every hook on every file
         run: poetry run pre-commit run --all-files --show-diff-on-failure
+
+  syntax:
+    name: Playbook syntax
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Install Poetry
+        run: pipx install poetry
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: poetry
+
+      - name: Install the dev dependencies
+        run: poetry install
+
+      - name: Install the Ansible collections
+        run: poetry run ansible-galaxy collection install -r infra/requirements.yml
+
+      # No VM needed: --syntax-check parses the playbook and resolves roles,
+      # modules and collections without connecting to any host.
+      - name: Check the playbook syntax
+        run: make syntax
