@@ -330,9 +330,12 @@ The code implements the Cx answers the CSCFs need: UAA, SAA, LIA, MAA and
 RTR. For MAR it supports **Digest-AKAv1-MD5** and **Digest-MD5**.
 
 The upstream image only has a `latest` tag. `images/pyhss` builds a
-versioned image from the `2.0.2` Git tag, so every deployment is
-reproducible. PyHSS is AGPL-3.0: the image is built from unmodified public
-source, and its README says where that source is.
+versioned image (`2.0.2-r1`) from the `2.0.2` Git tag, so every deployment
+is reproducible. The build also fixes a gap found while writing it: PyHSS
+2.0.2 has no MySQL driver among its requirements, so its own image cannot use
+MariaDB; ours adds `mysqlclient`. PyHSS is AGPL-3.0: the image is built from
+unmodified public source, and its README says where that source is. See
+[`images/pyhss`](../../images/pyhss/README.md).
 
 Subscribers are created through the PyHSS REST API by
 `tools/hss-provisioner`, run as a Kubernetes Job. The list of subscribers
@@ -347,8 +350,9 @@ whatever the UEs' addresses are. The P-CSCF drives it over the `ng`
 control protocol (UDP).
 
 There is no maintained upstream image. `images/rtpengine` packages the
-Debian trixie build (12.5.1.31). It runs in userspace mode: the kernel
-module would need building on the node.
+Debian trixie build (`12.5.1.31-1+deb13u1`, image `12.5.1.31-r1`). It runs
+in userspace mode: the kernel module would need building on the node. See
+[`images/rtpengine`](../../images/rtpengine/README.md).
 
 ## Network design
 
