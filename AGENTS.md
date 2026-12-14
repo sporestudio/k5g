@@ -7,6 +7,10 @@ already follows, and the expected way of working. `CLAUDE.md` imports this file.
 Documentation for humans lives in [`docs/`](docs/README.md). This file links
 to it instead of repeating it.
 
+Claude Code also loads the path-scoped rules in [`.claude/rules/`](.claude/rules/)
+when it works on matching files. They add detail to this file; when they
+disagree, this file wins and the rule must be fixed.
+
 **Language:** everything committed to the repository is written in English:
 code, comments, documentation and commit messages. The author may talk to you
 in Spanish. Reply in the language you are addressed in.
@@ -41,6 +45,7 @@ section up to date when the status changes.
 k5g/
 ├── AGENTS.md                 # This file
 ├── CLAUDE.md                 # Imports AGENTS.md for Claude Code
+├── .claude/rules/            # Path-scoped rules for Claude Code (Ansible, YAML, Python, Go)
 ├── README.md                 # Public landing page
 ├── Makefile                  # Entry point for every common task
 ├── pyproject.toml            # Python dev dependencies (Poetry, package-mode = false)

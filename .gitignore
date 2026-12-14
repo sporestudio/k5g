@@ -7,3 +7,5 @@ infra/*.log
 !.python-version
 !.markdownlint.yml
 !.github/
+!.claude/
+.claude/settings.local.json
