@@ -45,12 +45,15 @@ Python has two roles in k5g:
 
 ## Tools: the strict standard
 
-Applies to every project under `tools/`. The first tool sets up the shared configuration; later tools reuse it.
+Applies to every project under `tools/` and to the Claude Code hooks in `.claude/hooks/`. Ruff and Pyright are
+configured in the root `pyproject.toml` (`[tool.ruff]`, `[tool.pyright]`) and run as pre-commit hooks; tools reuse
+that configuration and add only what they need (tests, coverage).
 
 - Layout: `tools/<name>/pyproject.toml`, `src/<package>/`, `tests/`, `Dockerfile`, `README.md`. Runtime
   dependencies belong to the tool's own `pyproject.toml`, never to the root one.
-- Ruff with `select = ["ALL"]`. Ignore only rules that conflict with the formatter or with each other, each one
-  with a comment saying why. No blanket `# noqa`; a per-line `# noqa: <RULE>` needs a reason in the same comment.
+- Ruff with `select = ["ALL"]`. Ignore only rules that conflict with the formatter or with each other, or that
+  contradict a project decision (for example CPY001: the license lives in `LICENSE`), each one with a comment saying
+  why. No blanket `# noqa`; a per-line `# noqa: <RULE>` needs a reason in the same comment.
 - `ruff format` is the formatter. Don't hand-format against it.
 - Pyright in `strict` mode. No `Any` leaking through public functions. A `# pyright: ignore[<rule>]` needs a
   reason.

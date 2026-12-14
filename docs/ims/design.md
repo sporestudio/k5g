@@ -420,10 +420,11 @@ because the point is to practise the same path a real key would take.
 
 ## Python standard
 
-`vault-bootstrap` and `hss-provisioner` are the first Python code in the
-repository. Each lives in `tools/<name>/` with its own `pyproject.toml`,
-`src/` layout, tests and Dockerfile. They follow a strict standard, set up
-with the first tool:
+`vault-bootstrap` and `hss-provisioner` are the first Python tools. Each
+lives in `tools/<name>/` with its own `pyproject.toml`, `src/` layout, tests
+and Dockerfile. They follow a strict standard. Its lint and type-check
+configuration lives in the root `pyproject.toml` and already applies to the
+Claude Code hooks in `.claude/hooks/`:
 
 | Area | Rule |
 | --- | --- |
