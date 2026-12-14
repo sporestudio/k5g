@@ -30,3 +30,8 @@ repos:
       - id: ansible-lint
         files: \.(yaml|yml)$
         exclude: ^(\.github/|docs/)
+
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: v0.24.2
+    hooks:
+      - id: markdownlint-cli2
