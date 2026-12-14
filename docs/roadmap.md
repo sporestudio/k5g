@@ -30,8 +30,6 @@ Done:
 
 Small items left after `v0.1.0`:
 
-- **CI workflow.** There is no `.github/workflows/lint.yml` yet, so the lint
-  hooks only run locally.
 - **`common` has no `verify.yml`.** It is the only role without end-state checks.
 - **`common_extra_hosts` is unused.** The variable is declared, but no task
   writes `/etc/hosts` entries yet.
@@ -39,7 +37,6 @@ Small items left after `v0.1.0`:
   run `poetry run ansible-lint` / `yamllint`, so `pyproject.toml` is the only
   place where tool versions are set. pre-commit itself is a Poetry dev
   dependency today; the target is a global install with pipx.
-- **No markdownlint hook.** `.markdownlint.yml` exists, but no hook runs it.
 
 ## Phase 2: Telco workloads on Kubernetes
 
@@ -61,8 +58,8 @@ Components:
 
 Planned outcomes:
 
-- [ ] Phase 2 design written
-- [ ] CI running the lint hooks
+- [x] Phase 2 design written
+- [x] CI running the lint hooks
 - [ ] Flux installed by Ansible and syncing [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops)
 - [ ] Platform components running, secrets flowing from Vault
 - [ ] HSS with test subscribers

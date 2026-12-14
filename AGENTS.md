@@ -50,6 +50,7 @@ k5g/
 ├── .yamllint.yml
 ├── .ansible-lint.yml         # profile: moderate
 ├── .markdownlint.yml         # 160-character lines
+├── .github/                  # CI workflows, issue forms
 ├── docs/                     # Documentation (index: docs/README.md)
 │   └── roles/                # One reference page per Ansible role
 └── infra/                    # Phase 1
@@ -68,7 +69,7 @@ k5g/
         └── control_plane/    # kubeadm init, kubeconfig, Calico
 ```
 
-Planned, not created yet: `.github/workflows/` (CI), and for Phase 2
+Planned, not created yet: for Phase 2
 `charts/` (our Helm charts), `images/` (Dockerfiles packaging upstream
 software), `tools/` (our own code, Python), `tests/` (SIPp scenarios); for
 Phase 3 `operator/`. See the [Phase 2 design](docs/ims/design.md#layout-of-k5g).
@@ -246,8 +247,10 @@ Report the results as they came out. If a step was skipped or failed, say so.
   yamllint and ansible-lint. **Never use `--no-verify`.**
 - ansible-lint uses the `moderate` profile (`.ansible-lint.yml`). yamllint
   follows `.yamllint.yml`, which is compatible with ansible-lint.
-- Markdown follows `.markdownlint.yml`. No hook runs it yet; check by hand
-  with `npx markdownlint-cli2 "**/*.md"`.
+- Markdown follows `.markdownlint.yml`, checked by the markdownlint-cli2
+  hook.
+- CI (`.github/workflows/lint.yml`) runs every hook on every file for pull
+  requests into `dev` and `main`.
 
 Current setup and target setup differ on two points (both tracked in the
 [roadmap](docs/roadmap.md#known-gaps)):
@@ -327,8 +330,9 @@ Full rules for both repositories, including tags and versions, are in
   merged branch is never reused: start a new one.
 - **Who merges:** the author opens and merges the PRs. Do not merge them
   yourself. When asked, provide a ready-to-paste PR description.
-- **Checks:** there is no CI and no branch protection yet, so the local hooks
-  are the only gate. Run them, and the definition of done, before pushing.
+- **Checks:** CI runs the lint hooks on every PR; there is no branch
+  protection yet. Run the hooks, and the definition of done, before pushing:
+  CI does not run the playbook against a VM.
 - **Milestones:** tag `main` with `v0.1.0`, `v0.2.0`, `v0.3.0` when a phase
   is complete (both repositories, same version). Tags are annotated and
   never moved or deleted.
