@@ -1,7 +1,12 @@
 INFRA_DIR := infra
 PLAYBOOK  := poetry run ansible-playbook -i inventory.yml site.yml
+# Each tool under tools/ has its own pyproject.toml and .venv. `env -u
+# VIRTUAL_ENV` stops Poetry from installing into an activated interpreter
+# instead (see .claude/rules/python.md).
+TOOLS     := $(patsubst %/pyproject.toml,%,$(wildcard tools/*/pyproject.toml))
+TOOL_POETRY = env -u VIRTUAL_ENV poetry -C $(tool)
 
-.PHONY: help setup lint syntax up provision verify ssh destroy
+.PHONY: help setup lint test syntax up provision verify ssh destroy
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -10,9 +15,13 @@ setup: ## Install Python dev deps, Ansible collections and Git hooks
 	poetry install
 	poetry run ansible-galaxy collection install -r $(INFRA_DIR)/requirements.yml
 	poetry run pre-commit install
+	$(foreach tool,$(TOOLS),$(TOOL_POETRY) install --no-interaction &&) true
 
 lint: ## Run all pre-commit hooks on every file
 	pre-commit run --all-files
+
+test: ## Type-check and test every tool under tools/ (Pyright strict, pytest with coverage)
+	$(foreach tool,$(TOOLS),$(TOOL_POETRY) run pyright && $(TOOL_POETRY) run pytest &&) true
 
 syntax: ## Check playbook syntax
 	cd $(INFRA_DIR) && $(PLAYBOOK) --syntax-check
