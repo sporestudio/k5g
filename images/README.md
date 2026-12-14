@@ -37,9 +37,20 @@ images/pyhss/smoke-test.sh k5g-pyhss:dev
 CI (`.github/workflows/images.yml`) builds every image on pull requests and
 pushes new tags when they reach `dev`.
 
-## Publishing a new image
+## Check that an image is public
 
-GHCR creates a package as **private** the first time it is pushed, and the
-cluster pulls without credentials. After the first push of a new image, make
-the package public once: GitHub → Packages → the image → Package settings →
-Change visibility → Public.
+The cluster pulls without credentials, so every package must be public. The
+first images (`pyhss`, `rtpengine`) were public as soon as CI pushed them:
+the packages are linked to this public repository. After the first push of
+a new image, check it anonymously:
+
+```sh
+image=pyhss tag=2.0.2-r1
+token=$(curl -fsS "https://ghcr.io/token?scope=repository:sporestudio/k5g/$image:pull" | jq -r .token)
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $token" \
+  -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json' \
+  "https://ghcr.io/v2/sporestudio/k5g/$image/manifests/$tag"   # 200 = public
+```
+
+If it is private, make it public once: GitHub → Packages → the image →
+Package settings → Change visibility → Public.
