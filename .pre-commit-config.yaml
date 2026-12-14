@@ -28,6 +28,9 @@ repos:
     rev: v26.6.0
     hooks:
       - id: ansible-lint
+        # The hook asks for python3.14, which CI runners don't have. Use the
+        # active interpreter (3.12 locally and in CI) instead.
+        language_version: python3
         files: \.(yaml|yml)$
         exclude: ^(\.github/|docs/)
 
