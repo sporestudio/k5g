@@ -39,10 +39,12 @@ The pre-commit hooks ([`.pre-commit-config.yaml`](../.pre-commit-config.yaml)):
 | pre-commit-hooks | Trailing whitespace, end of file, YAML syntax, files over 1000 KB, merge markers, private keys, mixed line endings |
 | yamllint | [`.yamllint.yml`](../.yamllint.yml): default rules, 2-space indentation, lines over 160 characters as warnings |
 | ansible-lint | [`.ansible-lint.yml`](../.ansible-lint.yml): `moderate` profile; `.github/`, `docs/`, `ims/` and `operator/` are excluded |
+| markdownlint-cli2 | [`.markdownlint.yml`](../.markdownlint.yml): 160-character lines, inline HTML allowed |
 
-Markdown follows [`.markdownlint.yml`](../.markdownlint.yml) (160-character
-lines; inline HTML allowed). No hook runs it yet. To check by hand:
-`npx markdownlint-cli2 "**/*.md"`.
+The same hooks run in CI ([`.github/workflows/lint.yml`](../.github/workflows/lint.yml))
+on every pull request into `dev` or `main` and on every push to them. A
+failing hook fails the check. CI installs pre-commit from `poetry.lock`, so
+it runs the same versions as your local hooks.
 
 Never bypass the hooks with `--no-verify`.
 
