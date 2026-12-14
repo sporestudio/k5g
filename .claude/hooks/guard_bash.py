@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """PreToolUse hook for Bash: deny commands that break the project's rules.
 
-Reads the hook input (JSON) on stdin. When a command breaks a rule, prints a
-PreToolUse decision that denies it, with the reason and the allowed
-alternative. Otherwise prints nothing. Always exits 0.
+When a command breaks a rule, the hook prints a PreToolUse decision that
+denies it, with the reason and the allowed alternative. Otherwise it prints
+nothing. It always exits 0.
 
 The rules come from AGENTS.md:
 
 - never bypass the Git hooks;
 - never rewrite shared history (plain force pushes, rewriting or deleting
-  main/dev, moving or deleting tags);
+  ``main``/``dev``, moving or deleting tags);
 - merge pull requests with merge commits only;
 - run Ansible from the project virtualenv.
 
@@ -22,79 +22,168 @@ from __future__ import annotations
 import json
 import re
 import sys
+from typing import TYPE_CHECKING
 
-PROTECTED = {"main", "dev"}
+from hookio import get_str, read_payload
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+PROTECTED_BRANCHES = frozenset({"main", "dev"})
+ANSIBLE_PROGRAMS = frozenset({"ansible", "ansible-playbook", "ansible-lint", "ansible-galaxy"})
+NON_MERGE_STRATEGIES = frozenset({"--squash", "-s", "--rebase", "-r"})
+TAG_REWRITE_FLAGS = frozenset({"-d", "--delete", "-f", "--force"})
+DELETE_FLAGS = frozenset({"--delete", "-d"})
+PLAIN_FORCE_FLAGS = frozenset({"--force", "-f"})
 
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE)
 SINGLE_QUOTED = re.compile(r"'[^']*'")
 DOUBLE_QUOTED = re.compile(r'"(?:\\.|[^"\\])*"')
 SEGMENT_SPLIT = re.compile(r"&&|\|\||[;|&\n]")
 
+NO_VERIFY = "Never bypass the Git hooks (--no-verify). Fix what the hook reports instead."
+PLAIN_FORCE = "Plain force pushes are not allowed. Use --force-with-lease on a topic branch; never rewrite main or dev."
+REWRITE_PROTECTED = "History on main and dev is never rewritten."
+DELETE_PROTECTED = "main and dev are never deleted."
+DELETE_TAG = "Tags are never deleted. Fix a mistake with a new version."
+REWRITE_TAG = "Tags are never moved or deleted. Fix a mistake with a new version."
+MERGE_ONLY = "Pull requests are merged with merge commits only (gh pr merge --merge)."
+SYSTEM_ANSIBLE = (
+    "Run Ansible from the project virtualenv: make <target>, poetry run ansible-..., "
+    "or .venv/bin/ansible-..., not the system binary."
+)
+
 
 def strip_literals(command: str) -> str:
-    """Remove heredoc bodies and quoted strings from ``command``."""
+    """Remove heredoc bodies and the contents of quoted strings.
+
+    Args:
+        command: The shell command as Claude Code passes it.
+
+    Returns:
+        The command with heredocs replaced by a space and every quoted string
+        emptied, so only the words the shell would treat as code remain.
+    """
     command = HEREDOC.sub(" ", command)
     command = SINGLE_QUOTED.sub("''", command)
     return DOUBLE_QUOTED.sub('""', command)
 
 
-def check_segment(words: list[str]) -> str | None:
-    """Return the reason to deny one simple command, or None."""
-    if words and words[0] == "sudo":
-        words = words[1:]
-    if not words:
-        return None
-    program, args = words[0], words[1:]
+def is_version_tag(ref: str) -> bool:
+    """Tell whether a push target looks like a release tag.
 
-    if program in {"ansible", "ansible-playbook", "ansible-lint", "ansible-galaxy"}:
-        return (
-            "Run Ansible from the project virtualenv: make <target>, poetry run ansible-..., "
-            "or .venv/bin/ansible-..., not the system binary."
-        )
+    Args:
+        ref: A push target, such as ``v0.1.0`` or ``refs/tags/v0.1.0``.
 
-    if program == "gh" and args[:2] == ["pr", "merge"]:
-        if {"--squash", "-s", "--rebase", "-r"} & set(args):
-            return "Pull requests are merged with merge commits only (gh pr merge --merge)."
-        return None
+    Returns:
+        True when the target names a ``v<digits>...`` tag.
+    """
+    return re.fullmatch(r"(?:refs/tags/)?v\d.*", ref) is not None
 
-    if program != "git" or not args:
-        return None
+
+def check_push(args: list[str]) -> str | None:
+    """Check a ``git push`` against the history rules.
+
+    Args:
+        args: The words after ``git push``.
+
+    Returns:
+        The reason to deny the push, or None when it is allowed.
+    """
+    flags = {arg for arg in args if arg.startswith("-")}
+    refspecs = [arg for arg in args if not arg.startswith("-")][1:]  # the first word is the remote
+    targets = {spec.lstrip("+:").removeprefix("refs/heads/").split(":")[-1] for spec in refspecs}
+
+    if flags & PLAIN_FORCE_FLAGS:
+        return PLAIN_FORCE
+    forced = any(flag.startswith("--force-with-lease") for flag in flags) or any(s.startswith("+") for s in refspecs)
+    if forced and targets & PROTECTED_BRANCHES:
+        return REWRITE_PROTECTED
+
+    deleting = bool(flags & DELETE_FLAGS) or any(spec.startswith(":") for spec in refspecs)
+    if deleting and targets & PROTECTED_BRANCHES:
+        return DELETE_PROTECTED
+    if deleting and any(is_version_tag(target) for target in targets):
+        return DELETE_TAG
+    return None
+
+
+def check_git(args: list[str]) -> str | None:
+    """Check a ``git`` command against the hook and history rules.
+
+    Args:
+        args: The words after ``git``.
+
+    Returns:
+        The reason to deny the command, or None when it is allowed.
+    """
     if "--no-verify" in args:
-        return "Never bypass the Git hooks (--no-verify). Fix what the hook reports instead."
-
-    subcommand, rest = args[0], args[1:]
-    if subcommand == "tag" and {"-d", "--delete", "-f", "--force"} & set(rest):
-        return "Tags are never moved or deleted. Fix a mistake with a new version."
+        return NO_VERIFY
+    subcommand, rest = (args[0], args[1:]) if args else ("", [])
+    if subcommand == "tag" and TAG_REWRITE_FLAGS & set(rest):
+        return REWRITE_TAG
     if subcommand == "push":
         return check_push(rest)
     return None
 
 
-def check_push(args: list[str]) -> str | None:
-    """Return the reason to deny a ``git push`` with ``args``, or None."""
-    flags = {a for a in args if a.startswith("-")}
-    refs = [a for a in args if not a.startswith("-")][1:]  # drop the remote
-    targets = {ref.lstrip("+:").removeprefix("refs/heads/").split(":")[-1] for ref in refs}
+def check_gh(args: list[str]) -> str | None:
+    """Check a ``gh`` command against the merge rule.
 
-    if flags & {"--force", "-f"}:
-        return (
-            "Plain force pushes are not allowed. On a topic branch use --force-with-lease; "
-            "never rewrite main or dev."
-        )
-    forced = any(f.startswith("--force-with-lease") for f in flags) or any(r.startswith("+") for r in refs)
-    if forced and targets & PROTECTED:
-        return "History on main and dev is never rewritten."
+    Args:
+        args: The words after ``gh``.
 
-    deleting = bool(flags & {"--delete", "-d"}) or any(r.startswith(":") for r in refs)
-    if deleting and targets & PROTECTED:
-        return "main and dev are never deleted."
-    if deleting and any(t.startswith(("v", "refs/tags/")) and any(c.isdigit() for c in t) for t in targets):
-        return "Tags are never deleted. Fix a mistake with a new version."
+    Returns:
+        The reason to deny the command, or None when it is allowed.
+    """
+    if args[:2] == ["pr", "merge"] and NON_MERGE_STRATEGIES & set(args):
+        return MERGE_ONLY
     return None
 
 
+def check_ansible(_args: list[str]) -> str | None:
+    """Deny any Ansible program called by its bare name.
+
+    Args:
+        _args: The words after the program name (unused: the name alone decides).
+
+    Returns:
+        The reason to deny the command.
+    """
+    return SYSTEM_ANSIBLE
+
+
+CHECKERS: dict[str, Callable[[list[str]], str | None]] = {
+    "git": check_git,
+    "gh": check_gh,
+    **dict.fromkeys(ANSIBLE_PROGRAMS, check_ansible),
+}
+
+
+def check_segment(words: list[str]) -> str | None:
+    """Check one simple command (no pipes or separators) against the rules.
+
+    Args:
+        words: The command split on whitespace, after literals were stripped.
+
+    Returns:
+        The reason to deny the command, or None when it is allowed.
+    """
+    if words[:1] == ["sudo"]:
+        words = words[1:]
+    checker = CHECKERS.get(words[0]) if words else None
+    return None if checker is None else checker(words[1:])
+
+
 def check(command: str) -> str | None:
-    """Return the reason to deny ``command``, or None when it is allowed."""
+    """Check a full shell command, segment by segment.
+
+    Args:
+        command: The shell command as Claude Code passes it.
+
+    Returns:
+        The reason to deny the command, or None when every segment is allowed.
+    """
     for segment in SEGMENT_SPLIT.split(strip_literals(command)):
         reason = check_segment(segment.split())
         if reason is not None:
@@ -103,12 +192,12 @@ def check(command: str) -> str | None:
 
 
 def main() -> int:
-    """Read the hook input and print a deny decision when a rule matches."""
-    try:
-        payload = json.load(sys.stdin)
-    except json.JSONDecodeError:
-        return 0
-    reason = check(payload.get("tool_input", {}).get("command", ""))
+    """Read the hook input and print a deny decision when a rule matches.
+
+    Returns:
+        Always 0: the decision travels in the printed JSON, not the exit code.
+    """
+    reason = check(get_str(read_payload(), "tool_input", "command"))
     if reason is not None:
         decision = {
             "hookSpecificOutput": {

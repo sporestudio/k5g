@@ -23,3 +23,29 @@ python = ">=3.10,<3.14"
 pre-commit = "^4.3"
 ansible-lint = "^26.6.0"
 yamllint = "^1.38.0"
+
+# Python standard (docs/ims/design.md#python-standard). Applies to every
+# Python file in the repository; projects under tools/ extend it.
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "COM812", # Conflicts with the formatter, which manages trailing commas.
+    "CPY001", # The license is in LICENSE; files carry no per-file copyright header.
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+".claude/hooks/*.py" = [
+    "INP001", # Standalone scripts run by Claude Code, not a package.
+    "T201",   # Printing to stdout/stderr is how hooks talk to Claude Code.
+]
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"

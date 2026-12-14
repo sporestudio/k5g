@@ -252,7 +252,10 @@ Report the results as they came out. If a step was skipped or failed, say so.
 ## Code quality
 
 - pre-commit runs on every commit: the standard pre-commit-hooks checks,
-  yamllint and ansible-lint. **Never use `--no-verify`.**
+  yamllint, ansible-lint, markdownlint, Ruff and Pyright (strict). **Never
+  use `--no-verify`.**
+- Python follows the strict standard in `.claude/rules/python.md`: Ruff with
+  every rule, Google-style docstrings, Pyright strict.
 - ansible-lint uses the `moderate` profile (`.ansible-lint.yml`). yamllint
   follows `.yamllint.yml`, which is compatible with ansible-lint.
 - Markdown follows `.markdownlint.yml`, checked by the markdownlint-cli2
