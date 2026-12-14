@@ -49,6 +49,15 @@ Applies to every project under `tools/` and to the Claude Code hooks in `.claude
 configured in the root `pyproject.toml` (`[tool.ruff]`, `[tool.pyright]`) and run as pre-commit hooks; tools reuse
 that configuration and add only what they need (tests, coverage).
 
+- Each tool is its own Poetry project with `.venv/` inside its folder (`poetry.toml`). `make setup` installs it and
+  `make test` runs Pyright and pytest in it. Run Poetry for a tool as `env -u VIRTUAL_ENV poetry -C tools/<name> ...`.
+- The remote Pyright hook excludes `tools/`: its isolated environment lacks the tools' dependencies. Each tool has a
+  local hook `pyright-<name>` that runs the tool's own `.venv/bin/pyright`. A new tool adds that hook, its name to
+  `SKIP` in `lint.yml`, and itself to the matrix of `tools.yml`. The tool's `[tool.pyright]` extends the root one.
+- Ruff's `src` in the root `pyproject.toml` lists `tools/*` and `tools/*/src`, so a tool's package and its `tests`
+  package sort as first-party imports.
+- Versioning: the image tag is the `version` in the tool's `pyproject.toml` (SemVer). Any change to `src/`, the
+  `Dockerfile` or `poetry.lock` of a published tool bumps it; the Tools workflow fails otherwise.
 - Layout: `tools/<name>/pyproject.toml`, `src/<package>/`, `tests/`, `Dockerfile`, `README.md`. Runtime
   dependencies belong to the tool's own `pyproject.toml`, never to the root one.
 - Ruff with `select = ["ALL"]`. Ignore only rules that conflict with the formatter or with each other, or that

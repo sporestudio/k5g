@@ -232,3 +232,20 @@ reference this lab draws on.
 
 **Trade-off:** the upstream image has no version tags, so the project builds
 its own.
+
+## 20. `vault-bootstrap`: a reconcile loop on plain HTTP
+
+**Decision:** a small Python tool of our own, run as a Deployment, keeps the
+lab's Vault initialized, unsealed and configured. It calls the Vault and
+Kubernetes APIs with `httpx`, not with `hvac` and the `kubernetes` client.
+
+**Why:** Vault seals again on every restart, so a one-off Job is not enough,
+and a loop also converges the configuration (KV engine, Kubernetes auth,
+policies, roles, generated passwords) from a ConfigMap. The tool uses about a
+dozen endpoints: plain HTTP keeps the image small and the types strict, and
+the tests replace only the transport with in-memory fakes of both APIs. It is
+also a first reconcile loop before the Phase 3 operator.
+
+**Trade-off:** the unseal key sits in a `Secret` next to Vault and the tool
+uses the root token; both are acceptable only in a lab with no real secrets.
+The project owns a few hundred lines that existing clients would cover.
