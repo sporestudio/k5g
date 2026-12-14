@@ -1,0 +1,27 @@
+---
+name: Epic
+description: A phase or a large goal, split into stories (sub-issues).
+labels: ["epic"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What the epic achieves and why. Link the design.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is in, and what is explicitly out.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Definition of done
+      value: |
+        - [ ] Every story is closed.
+    validations:
+      required: true

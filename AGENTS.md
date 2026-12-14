@@ -304,9 +304,15 @@ Full rules for both repositories, including tags and versions, are in
 [`docs/development.md`](docs/development.md#git-workflow).
 
 - **Never squash.** PRs in both repositories are merged with merge commits.
-- **Branches:** `main` holds stable releases. `dev` integrates finished work.
-  Start topic branches from `dev`, with a prefix: `feat/`, `fix/`, `chore/`,
-  `cicd/` or `docs/` (for example `feat/containerd-role`).
+- **Branches:** `main` holds stable releases. `dev` integrates finished work
+  and is the default branch. Start topic branches from `dev`, named
+  `<type>/<issue>-<slug>` with type `feat`, `fix`, `chore`, `cicd` or `docs`
+  (for example `feat/36-flux-role`).
+- **Issues:** work is tracked as an epic per phase with stories as
+  sub-issues (see [Work tracking](docs/development.md#work-tracking)). Work on
+  a story, not ad hoc: put `Closes #<n>` in the PR description, or
+  `Part of sporestudio/<repo>#<n>` for intermediate PRs in the other
+  repository.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/)
   with `feat`, `fix`, `chore`, `docs`, `refactor`, `test` or `ci`. Write the
   description in English, starting with a capital letter, in the imperative

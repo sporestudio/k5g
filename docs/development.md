@@ -129,9 +129,11 @@ history of each branch is kept.
 
 ### `k5g`
 
-- **Branches:** `main` holds stable releases. `dev` integrates finished work.
-  Topic branches start from `dev` and use a prefix: `feat/`, `fix/`,
-  `chore/`, `cicd/` or `docs/` (for example `feat/containerd-role`).
+- **Branches:** `main` holds stable releases. `dev` integrates finished work
+  and is the default branch. Topic branches start from `dev` and are named
+  `<type>/<issue>-<slug>`, where the type is `feat`, `fix`, `chore`, `cicd`
+  or `docs` and the issue is the story being worked on (for example
+  `feat/36-flux-role`).
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `ci:`). English,
   description starting with a capital letter, first line under 72
@@ -148,12 +150,46 @@ history of each branch is kept.
 ### `k5g-gitops`
 
 - **Branches:** only `main`. Each cluster is a folder (`clusters/lab/`), so
-  environments are not branches. Changes go through short branches and PRs
-  into `main`, merged with merge commits.
+  environments are not branches. Changes go through short branches named
+  like in `k5g` (`feat/1-local-path`) and PRs into `main`, merged with merge
+  commits.
 - **Commits:** Conventional Commits with the cluster as scope:
   `feat(lab): Deploy PyHSS`.
 - **What a change means:** a merge into `main` is a deployment. Flux applies
   it within its sync interval; a revert commit rolls it back.
+
+### Work tracking
+
+Work is planned in GitHub issues, the way a development team plans it in a
+tracker:
+
+| Level | What it is | Example |
+| --- | --- | --- |
+| Epic | A phase or a large goal, with its definition of done. Label `epic` | [Phase 2: IMS on Kubernetes](https://github.com/sporestudio/k5g/issues/33) |
+| Story | One deliverable increment, written as a user story with acceptance criteria. A sub-issue of its epic. Label `story` | Bootstrap Flux from k5g-gitops |
+
+- New issues use the *Story* and *Epic* forms in `.github/ISSUE_TEMPLATE/`.
+- Stories live in the repository whose PR completes them. A story that
+  needs PRs in both repositories is referenced from the other one with
+  `Part of sporestudio/<repo>#<n>`.
+- Order between stories is recorded with GitHub's *blocked by*
+  relationships, not only in text.
+- Every story and epic has a milestone (`v0.2.0` for Phase 2) and area
+  labels (`platform`, `ims`, `ci`, `testing`, `security`, `documentation`).
+- A [project board](https://github.com/users/sporestudio/projects) shows the
+  stories of both repositories in one Kanban: Backlog, Ready, In progress,
+  In review, Done.
+
+The life of a story:
+
+1. Move it to *In progress* and create the branch: `feat/<issue>-<slug>`.
+2. Open the PR with `Closes #<issue>` (or `Part of ...` for intermediate
+   PRs in the other repository). The story moves to *In review*.
+3. When the PR is merged into the default branch, GitHub closes the story
+   and the board moves it to *Done*.
+
+GitHub only closes issues for PRs merged into the default branch. That is
+why `dev`, where PRs land, is the default branch of `k5g`.
 
 ### Tags and versions
 

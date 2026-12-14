@@ -1,0 +1,34 @@
+---
+name: Story
+description: One deliverable increment of an epic, written as a user story.
+labels: ["story"]
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: Story
+      description: Who wants what, and why.
+      placeholder: As a <role>, I want <capability>, so that <benefit>.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Observable checks that say the story is done.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: Tasks
+      description: The work, prefixed with the repository when it spans both.
+      value: |
+        - [ ]
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Links to the design, dependencies, pitfalls.
