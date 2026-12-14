@@ -220,12 +220,21 @@ of our own, `tools/vault-bootstrap`, running as a Deployment next to Vault.
 It loops, and on each pass it:
 
 1. initializes Vault if needed (one key share), and stores the unseal key
-   and the root token in a Kubernetes `Secret` in the `vault` namespace;
+   and the root token in a Kubernetes `Secret` in the `vault` namespace. The
+   `Secret` is created before `init`, so a missing permission fails before
+   Vault holds keys that could not be saved;
 2. unseals Vault when it is sealed;
 3. ensures the configuration: KV v2 engine, Kubernetes auth, the ESO policy
    and role;
 4. generates any lab password that does not exist yet (MariaDB users and
-   similar), and never overwrites an existing one.
+   similar), and never overwrites an existing one (KV v2 check-and-set).
+
+The configuration (policies, roles, generated paths) is a YAML file mounted
+from a ConfigMap in `k5g-gitops`; it holds no secret. The tool works with the
+root token, another lab-only shortcut: a scoped token would need its own
+bootstrap. It talks to the Vault and Kubernetes APIs with plain `httpx`, and
+exposes `/healthz` and `/readyz` for its probes. Details in
+[its README](../../tools/vault-bootstrap/README.md).
 
 Keeping the unseal key inside the cluster it protects defeats the purpose
 of sealing. This is acceptable only because the lab is disposable and holds
@@ -426,7 +435,7 @@ NetworkPolicy support.
 | --- | --- | --- |
 | Vault unseal key and root token | `vault-bootstrap` | `vault-bootstrap` only |
 | MariaDB root and per-user passwords | `vault-bootstrap` (random, generated once) | mariadb-operator, PyHSS, I-CSCF |
-| Subscriber keys (Ki, OPc) | Lab constants, written to Vault by `vault-bootstrap` | `hss-provisioner` |
+| Subscriber keys (Ki, OPc) | To be decided with `hss-provisioner`: `vault-bootstrap` only generates passwords so far | `hss-provisioner` |
 
 Test subscriber keys are not real secrets, but they go through Vault anyway,
 because the point is to practise the same path a real key would take.
@@ -447,7 +456,8 @@ Claude Code hooks in `.claude/hooks/`:
 | Types | Pyright in `strict` mode, no unexplained `type: ignore` |
 | Tests | pytest, coverage at or above 90 % |
 | Docstrings | Google style, on every public module, class and function |
-| Gate | pre-commit hooks locally, the same checks in CI |
+| Gate | pre-commit hooks locally (Pyright from each tool's own virtualenv), and the Tools workflow in CI: Pyright, pytest, image build and smoke test |
+| Image | Tagged with the `version` of the tool's `pyproject.toml` (SemVer), pushed to GHCR from `dev`; tags are immutable, so any change to the code bumps it |
 
 ## Testing
 

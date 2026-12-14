@@ -6,6 +6,7 @@ infra/*.log
 !.ansible-lint.yml
 !.python-version
 !.markdownlint.yml
+!.dockerignore
 !.github/
 !.claude/
 .claude/settings.local.json

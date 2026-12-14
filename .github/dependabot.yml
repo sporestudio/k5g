@@ -12,11 +12,26 @@ updates:
     commit-message:
       prefix: ci
 
-  # Base image digests of images/*/Dockerfile. The PR must also bump the
-  # image's VERSION revision (images/README.md); the Images workflow fails
-  # until it does.
+  # Base image digests of images/*/Dockerfile and tools/*/Dockerfile. The PR
+  # must also bump the image's VERSION revision (images/README.md) or the
+  # tool's version; the Images and Tools workflows fail until it does.
   - package-ecosystem: docker
-    directories: ["/images/*"]
+    directories: ["/images/*", "/tools/*"]
+    target-branch: dev
+    schedule:
+      interval: weekly
+    labels: [ci]
+    commit-message:
+      prefix: chore
+
+  # Runtime Python dependencies of each tool (pyproject.toml and
+  # poetry.lock). The bump also needs a new tool version, as above. Dev
+  # dependencies are left out: Pyright must match the root pre-commit hook,
+  # so it is bumped by hand together with it.
+  - package-ecosystem: pip
+    directories: ["/tools/*"]
+    allow:
+      - dependency-type: production
     target-branch: dev
     schedule:
       interval: weekly

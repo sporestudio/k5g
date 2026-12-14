@@ -14,6 +14,10 @@ follows, and the Git workflow.
 | yamllint | `^1.38` | YAML linting |
 | pre-commit | `^4.3` | Runs the hooks on every commit |
 
+Each tool under `tools/` is a separate Poetry project with its own
+`pyproject.toml`, `poetry.lock` and `.venv/`: its runtime dependencies stay
+out of the root toolchain. `make setup` installs them too.
+
 Setup:
 
 ```bash
@@ -29,6 +33,7 @@ Ansible collections are declared in `infra/requirements.yml`
 ```bash
 make lint     # every pre-commit hook on every file
 make syntax   # ansible-playbook --syntax-check
+make test     # Pyright strict and pytest for every tool under tools/
 ```
 
 The pre-commit hooks ([`.pre-commit-config.yaml`](../.pre-commit-config.yaml)):
@@ -40,7 +45,8 @@ The pre-commit hooks ([`.pre-commit-config.yaml`](../.pre-commit-config.yaml)):
 | ansible-lint | [`.ansible-lint.yml`](../.ansible-lint.yml): `moderate` profile; `.github/`, `docs/`, `ims/` and `operator/` are excluded |
 | markdownlint-cli2 | [`.markdownlint.yml`](../.markdownlint.yml): 160-character lines, inline HTML allowed |
 | ruff-check, ruff-format | `[tool.ruff]` in [`pyproject.toml`](../pyproject.toml): every rule enabled, Google docstrings, 120-character lines; each exclusion has its reason in a comment |
-| pyright | `[tool.pyright]` in [`pyproject.toml`](../pyproject.toml): strict mode |
+| pyright | `[tool.pyright]` in [`pyproject.toml`](../pyproject.toml): strict mode. Skips `tools/`, whose dependencies its isolated environment lacks |
+| `pyright-<tool>` | Local hook, one per tool: the same Pyright from the tool's own `.venv/`, with the tool's dependencies. CI skips it; the Tools workflow runs Pyright instead |
 | hadolint | Dockerfiles: pinned base images, apt hygiene, shell pitfalls. Exceptions are inline `# hadolint ignore=` comments with their reason |
 | shellcheck | Shell scripts, such as the image smoke tests |
 
@@ -56,11 +62,13 @@ CI runs on every pull request into `dev` or `main`:
 | [`lint.yml`](../.github/workflows/lint.yml) | Playbook syntax | `make syntax`: parses the playbook and resolves roles and collections, without a VM |
 | [`conventions.yml`](../.github/workflows/conventions.yml) | PR title and commit messages | The PR title (it goes into the merge commit) and every commit of the PR, with the same commit-msg hook |
 | [`images.yml`](../.github/workflows/images.yml) | one per image | Only when `images/` changes: builds each image, runs its `smoke-test.sh`, and fails if a published image changed without a new `VERSION`. On `dev`, pushes tags that do not exist yet to GHCR ([Images](../images/README.md)) |
+| [`tools.yml`](../.github/workflows/tools.yml) | one per tool | Only when `tools/` or the root `pyproject.toml` changes: Pyright strict, pytest with coverage of at least 90 %, the image build and its `smoke-test.sh`. Fails if a published tool changed without a new `version` in its `pyproject.toml`. On `dev`, pushes versions that do not exist yet to GHCR |
 
 [Dependabot](../.github/dependabot.yml) opens a weekly PR when a GitHub
-Action used by the workflows, or the base image of an image under `images/`,
-has a new version. A base image bump also needs a new image revision in
-`VERSION`; the Images workflow fails until it has one. CI does not run the playbook
+Action used by the workflows, the base image of an image under `images/` or
+`tools/`, or a runtime Python dependency of a tool has a new version. A base image
+bump also needs a new image revision in `VERSION`, or a new tool `version`;
+the Images and Tools workflows fail until it has one. CI does not run the playbook
 against a VM: the [definition of done](#definition-of-done-for-a-role) still
 needs a run on the lab.
 

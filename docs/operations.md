@@ -8,12 +8,13 @@ target from the repository root.
 | Target | Command it runs | Use it to |
 | --- | --- | --- |
 | `make help` | – | List the targets |
-| `make setup` | `poetry install` + `ansible-galaxy collection install -r infra/requirements.yml` + `pre-commit install` | Install the tooling and the Git hooks (once, and after dependency changes) |
+| `make setup` | `poetry install` + `ansible-galaxy collection install -r infra/requirements.yml` + `pre-commit install` + `poetry install` in each `tools/<name>` | Install the tooling and the Git hooks (once, and after dependency changes) |
 | `make up` | `poetry run vagrant up` | Create and provision the VM, or boot an existing one |
 | `make provision` | `poetry run ansible-playbook -i inventory.yml site.yml` | Re-apply the whole playbook to the running VM |
 | `make verify` | same, with `--tags verify` | Re-run only the verification tasks |
 | `make syntax` | same, with `--syntax-check` | Check the playbook syntax |
 | `make lint` | `pre-commit run --all-files` | Run every lint hook |
+| `make test` | `poetry run pyright` + `poetry run pytest` in each `tools/<name>` | Type-check and test the Python tools |
 | `make ssh` | `vagrant ssh` | Open a shell in the VM |
 | `make destroy` | `vagrant destroy -f` | Delete the VM and everything in it |
 

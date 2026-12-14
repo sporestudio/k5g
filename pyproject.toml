@@ -29,6 +29,9 @@ yamllint = "^1.38.0"
 [tool.ruff]
 target-version = "py312"
 line-length = 120
+# Where first-party code lives, for import sorting: each tool's package
+# (tools/<name>/src) and its tests package (tools/<name>/tests).
+src = [".", "tools/*", "tools/*/src"]
 
 [tool.ruff.lint]
 select = ["ALL"]
@@ -41,6 +44,10 @@ ignore = [
 convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
+"tools/*/tests/*.py" = [
+    "S101",    # pytest asserts with assert.
+    "PLR2004", # Expected values in assertions are literals by nature.
+]
 ".claude/hooks/*.py" = [
     "INP001", # Standalone scripts run by Claude Code, not a package.
     "T201",   # Printing to stdout/stderr is how hooks talk to Claude Code.

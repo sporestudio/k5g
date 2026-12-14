@@ -62,6 +62,7 @@ k5g/
 ├── docs/                     # Documentation (index: docs/README.md)
 │   └── roles/                # One reference page per Ansible role
 ├── images/                   # Phase 2: images of upstream software (pyhss, rtpengine)
+├── tools/                    # Phase 2: our own Python tools (vault-bootstrap), one Poetry project each
 └── infra/                    # Phase 1
     ├── Vagrantfile           # VM k8s-master: 4 vCPU, 8 GiB, 192.168.56.10
     ├── ansible.cfg
@@ -81,8 +82,9 @@ k5g/
 
 `images/` holds the Dockerfiles that package upstream software (PyHSS,
 RTPEngine); see [its README](images/README.md) for the tag and pinning rules.
-Planned, not created yet: for Phase 2 `charts/` (our Helm charts), `tools/`
-(our own code, Python), `tests/` (SIPp scenarios); for Phase 3 `operator/`. See the [Phase 2 design](docs/ims/design.md#layout-of-k5g).
+`tools/` holds our own Python code, each tool with its own `pyproject.toml`,
+`.venv/`, tests, Dockerfile and README. Planned, not created yet: for Phase 2
+`charts/` (our Helm charts), `tests/` (SIPp scenarios); for Phase 3 `operator/`. See the [Phase 2 design](docs/ims/design.md#layout-of-k5g).
 
 A second repository, [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops),
 cloned next to this one (`../k5g-gitops`), declares what Flux deploys in each
@@ -132,6 +134,7 @@ reached end of life). See [Change the Kubernetes version](docs/configuration.md#
 | Run only the verification tasks | `make verify` |
 | Syntax check | `make syntax` |
 | All lint hooks | `make lint` |
+| Type-check and test the Python tools | `make test` |
 | Shell in the VM | `make ssh` |
 | Delete the VM | `make destroy` |
 
@@ -320,7 +323,9 @@ Firm points:
   the revision. Base images are pinned by digest.
 - Python code in `tools/` follows the strict standard in the
   [design](docs/ims/design.md#python-standard): Ruff with all rules, Pyright
-  strict, pytest with at least 90 % coverage.
+  strict, pytest with at least 90 % coverage. A tool's image is tagged with
+  the `version` of its `pyproject.toml`; any change to a published tool bumps
+  it.
 
 ## Git workflow
 
