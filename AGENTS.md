@@ -331,7 +331,8 @@ Full rules for both repositories, including tags and versions, are in
   with `feat`, `fix`, `chore`, `docs`, `refactor`, `test` or `ci`. Write the
   description in English, starting with a capital letter, in the imperative
   ("feat: Add containerd verify tasks"). Keep the first line under 72
-  characters. Add a body when the reason is not obvious.
+  characters. Add a body when the reason is not obvious. A commit-msg hook
+  and CI check the format, and PR titles follow it too.
 - **Pull requests:** one topic per PR, targeting `dev`. Prefer small,
   frequent PRs. When branches depend on each other, stack them (each starts
   from the previous one) and merge them in order.

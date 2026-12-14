@@ -18,8 +18,7 @@ Setup:
 
 ```bash
 poetry config virtualenvs.in-project true   # keep the venv in .venv/
-make setup                                   # dependencies + Ansible collections
-poetry run pre-commit install                # install the Git hooks
+make setup                                   # dependencies, Ansible collections, Git hooks
 ```
 
 Ansible collections are declared in `infra/requirements.yml`
@@ -43,10 +42,22 @@ The pre-commit hooks ([`.pre-commit-config.yaml`](../.pre-commit-config.yaml)):
 | ruff-check, ruff-format | `[tool.ruff]` in [`pyproject.toml`](../pyproject.toml): every rule enabled, Google docstrings, 120-character lines; each exclusion has its reason in a comment |
 | pyright | `[tool.pyright]` in [`pyproject.toml`](../pyproject.toml): strict mode |
 
-The same hooks run in CI ([`.github/workflows/lint.yml`](../.github/workflows/lint.yml))
-on every pull request into `dev` or `main` and on every push to them. A
-failing hook fails the check. CI installs pre-commit from `poetry.lock`, so
-it runs the same versions as your local hooks.
+A `commit-msg` hook (conventional-pre-commit) rejects commit messages that
+are not [Conventional Commits](https://www.conventionalcommits.org/) with the
+project's types. Merge commits pass.
+
+CI runs on every pull request into `dev` or `main`:
+
+| Workflow | Job | Checks |
+| --- | --- | --- |
+| [`lint.yml`](../.github/workflows/lint.yml) | pre-commit hooks | Every hook on every file, with the versions from `poetry.lock` (also on pushes to `dev` and `main`) |
+| [`lint.yml`](../.github/workflows/lint.yml) | Playbook syntax | `make syntax`: parses the playbook and resolves roles and collections, without a VM |
+| [`conventions.yml`](../.github/workflows/conventions.yml) | PR title and commit messages | The PR title (it goes into the merge commit) and every commit of the PR, with the same commit-msg hook |
+
+[Dependabot](../.github/dependabot.yml) opens a weekly PR when a GitHub
+Action used by the workflows has a new version. CI does not run the playbook
+against a VM: the [definition of done](#definition-of-done-for-a-role) still
+needs a run on the lab.
 
 Never bypass the hooks with `--no-verify`.
 
@@ -161,7 +172,9 @@ history of each branch is kept.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `ci:`). English,
   description starting with a capital letter, first line under 72
-  characters, with a body when the reason is not obvious.
+  characters, with a body when the reason is not obvious. The commit-msg
+  hook and the Conventions workflow check the format; PR titles follow the
+  same format.
 - **Pull requests:** one topic per PR, into `dev`. Prefer small, frequent PRs.
   When PRs depend on each other, stack the branches (each one starts from the
   previous one), and merge them in order, so the later PRs only show their

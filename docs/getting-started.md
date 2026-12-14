@@ -37,7 +37,8 @@ make setup
 
 `make setup` runs `poetry install`, which installs ansible-lint, yamllint and
 their dependencies (including `ansible-core`). It then installs the Ansible
-collections listed in `infra/requirements.yml` (`community.general`, `ansible.posix`).
+collections listed in `infra/requirements.yml` (`community.general`, `ansible.posix`)
+and the Git hooks (`pre-commit install`).
 
 ## 2. Create the cluster
 
