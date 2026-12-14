@@ -48,6 +48,26 @@ it runs the same versions as your local hooks.
 
 Never bypass the hooks with `--no-verify`.
 
+## Claude Code
+
+The repository ships a Claude Code configuration in [`.claude/`](../.claude/).
+It turns several rules of this page into automatic checks:
+
+| File | What it does |
+| --- | --- |
+| [`settings.json`](../.claude/settings.json) | Permissions: read-only commands (`git diff`, `kubectl get`, `gh pr view`, ...) run without asking; deleting the VM, merging a PR and deleting a remote branch always ask; editing `poetry.lock`, `.vagrant/`, kubeconfigs, keys and generated Go code is denied |
+| [`hooks/guard_bash.py`](../.claude/hooks/guard_bash.py) | Before a shell command: denies `--no-verify`, plain force pushes, rewriting or deleting `main`/`dev`, moving or deleting tags, squash or rebase merges, and Ansible outside the project virtualenv |
+| [`hooks/lint_on_edit.py`](../.claude/hooks/lint_on_edit.py) | After an edit: runs the matching pre-commit hook on that file (check-yaml and yamllint, markdownlint, JSON parsing, gofmt) and reports failures back. ansible-lint runs in the background for files under `infra/`, since it takes about 13 seconds |
+| [`hooks/session_context.py`](../.claude/hooks/session_context.py) | At session start: branch and its story, uncommitted changes, VM state, and a warning when `VIRTUAL_ENV` is not the project `.venv` |
+| [`hooks/stop_check.py`](../.claude/hooks/stop_check.py) | Before a turn ends with uncommitted changes in `infra/`: runs the playbook syntax check |
+| [`hooks/notify.py`](../.claude/hooks/notify.py) | Desktop notification (`notify-send`) when Claude Code waits for input |
+| [`rules/`](../.claude/rules/) | Path-scoped instructions loaded when working on Ansible, YAML, Python or Go files |
+
+The hooks use only the Python standard library and the pre-commit
+environments, so they need nothing installed beyond `make setup`. Personal
+overrides go in `.claude/settings.local.json`, which is not committed. To
+review or disable a hook, use `/hooks` in Claude Code.
+
 ## Ansible conventions
 
 These rules are applied across the existing roles. New code must follow them.

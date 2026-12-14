@@ -9,3 +9,4 @@ infra/*.log
 !.github/
 !.claude/
 .claude/settings.local.json
+__pycache__/
