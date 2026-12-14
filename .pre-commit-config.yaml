@@ -4,6 +4,10 @@ default_install_hook_types:
   - pre-commit
   - pre-push
 
+# Hooks without an explicit `stages` run on commit only; otherwise every hook
+# would run again on the commit-msg and pre-push stages.
+default_stages: [pre-commit]
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.6.0
@@ -51,3 +55,12 @@ repos:
     rev: v1.1.414
     hooks:
       - id: pyright
+
+  # commit-msg stage: Conventional Commits with the project's types. Merge
+  # commits pass (no --strict), since PRs are merged with merge commits.
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args: [feat, fix, chore, docs, refactor, test, ci]

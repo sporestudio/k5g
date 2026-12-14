@@ -9,6 +9,7 @@ help: ## Show this help
 setup: ## Install Python dev deps and Ansible collections
 	poetry install
 	poetry run ansible-galaxy collection install -r $(INFRA_DIR)/requirements.yml
+	poetry run pre-commit install
 
 lint: ## Run all pre-commit hooks on every file
 	pre-commit run --all-files
