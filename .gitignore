@@ -5,3 +5,5 @@ infra/*.log
 !.yamllint.yml
 !.ansible-lint.yml
 !.python-version
+!.markdownlint.yml
+!.github/
