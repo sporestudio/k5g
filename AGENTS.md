@@ -77,7 +77,8 @@ k5g/
         ├── containerd/       # Container runtime (CRI)
         ├── kubernetes/       # kubelet, kubeadm, kubectl, crictl
         ├── control_plane/    # kubeadm init, kubeconfig, Calico
-        └── flux/             # flux CLI and the Flux bootstrap from k5g-gitops
+        ├── flux/             # flux CLI and the Flux bootstrap from k5g-gitops
+        └── k9s/              # k9s, terminal UI for the cluster
 ```
 
 `images/` holds the Dockerfiles that package upstream software (PyHSS,

@@ -24,6 +24,7 @@ overview of the project, see the [main README](../README.md).
   - [kubernetes](roles/kubernetes.md): kubelet, kubeadm, kubectl, crictl
   - [control_plane](roles/control_plane.md): kubeadm init, kubeconfig, Calico
   - [flux](roles/flux.md): flux CLI and the Flux bootstrap from `k5g-gitops`
+  - [k9s](roles/k9s.md): terminal UI for the cluster
 - [Design decisions](design-decisions.md): the reasoning and trade-offs behind
   the main technical choices.
 - [Phase 2 design](ims/design.md): the IMS on Kubernetes, its platform
