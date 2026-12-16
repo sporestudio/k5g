@@ -1,0 +1,24 @@
+---
+- name: Read k9s version
+  ansible.builtin.command: "{{ k9s_path }} version --short"
+  register: k9s_version_output
+  changed_when: false
+
+- name: Check k9s version
+  vars:
+    k9s_installed_version: "{{ k9s_version_output.stdout | regex_search('^Version\\s+(\\S+)', '\\1', multiline=True) | first }}"
+  ansible.builtin.assert:
+    that:
+      - k9s_installed_version == 'v' ~ k9s_version
+    fail_msg: "k9s is {{ k9s_installed_version }}, expected v{{ k9s_version }}"
+    quiet: true
+
+# k9s has no non-interactive command that talks to the cluster. It reads the
+# same kubeconfig as kubectl, so this checks that file, as the user who opens
+# k9s after `vagrant ssh` (the connection user, without become).
+- name: Check that the user's kubeconfig reaches the API server
+  become: false
+  ansible.builtin.command: kubectl get --raw /readyz
+  register: k9s_api_ready
+  changed_when: false
+  failed_when: k9s_api_ready.rc != 0 or k9s_api_ready.stdout != 'ok'

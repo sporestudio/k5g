@@ -1,0 +1,38 @@
+---
+- name: Create k9s directory
+  ansible.builtin.file:
+    path: "{{ k9s_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# The checksum comes from the release's checksums file: get_url picks the
+# line of this archive and fails on a mismatch.
+- name: Download k9s archive
+  ansible.builtin.get_url:
+    url: "{{ k9s_release_url }}/{{ k9s_archive }}"
+    dest: "{{ k9s_dir }}/{{ k9s_archive }}"
+    checksum: "sha256:{{ k9s_release_url }}/checksums.sha256"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Unpack k9s
+  ansible.builtin.unarchive:
+    src: "{{ k9s_dir }}/{{ k9s_archive }}"
+    dest: "{{ k9s_dir }}"
+    remote_src: true
+    include: [k9s]
+    creates: "{{ k9s_dir }}/k9s"
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Link k9s into the PATH
+  ansible.builtin.file:
+    src: "{{ k9s_dir }}/k9s"
+    dest: "{{ k9s_link }}"
+    state: link
+    owner: root
+    group: root

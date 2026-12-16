@@ -1,0 +1,10 @@
+---
+# ========================== #
+# k9s                        #
+# ========================== #
+
+# Version of k9s installed on the node, without the leading "v". Any release
+# of https://github.com/derailed/k9s/releases that publishes
+# k9s_Linux_amd64.tar.gz and checksums.sha256. Changing it installs the new
+# version next to the old one and switches the /usr/local/bin/k9s link.
+k9s_version: "0.60.0"

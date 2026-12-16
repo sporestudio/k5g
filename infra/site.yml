@@ -8,3 +8,4 @@
     - kubernetes
     - control_plane
     - flux
+    - k9s
