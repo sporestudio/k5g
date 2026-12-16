@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  author: "Jorge Rodríguez Castillo"
+  description: "Install k9s, a terminal UI for the cluster"
+  license: "MIT"
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+  galaxy_tags:
+    - kubernetes
+    - k9s
+
+# k9s uses the kubeconfig that control_plane copies for the vagrant user.
+dependencies:
+  - role: control_plane

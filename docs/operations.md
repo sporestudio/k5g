@@ -87,6 +87,16 @@ kubectl get events -A --sort-by=.lastTimestamp     # recent problems
 kubectl -n kube-system get cm kubeadm-config -o yaml   # config used by kubeadm init
 ```
 
+Or interactively, with [k9s](roles/k9s.md):
+
+```bash
+k9s                  # starts in the default namespace; `:pods`, `:deploy`, `:events`, ...
+k9s -A --readonly    # every namespace, no action that changes the cluster
+```
+
+In k9s, `0` shows every namespace, `l` the logs of the selected pod, `d`
+describes it, `s` opens a shell in it, and `?` lists the keys.
+
 On the node:
 
 ```bash

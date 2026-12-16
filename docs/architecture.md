@@ -121,6 +121,7 @@ so regular workloads are scheduled on it.
 | crictl (cri-tools) | latest in the Kubernetes repo | `roles/kubernetes/vars` |
 | Calico | v3.33.1 | `roles/control_plane/defaults` → `control_plane_calico_version` |
 | Flux | v2.10.2 | `k5g-gitops` (`clusters/lab/flux-system/`); the CLI in `roles/flux/defaults` → `flux_version` |
+| k9s | v0.60.0 | `roles/k9s/defaults` → `k9s_version` |
 
 These versions depend on each other. See
 [Configuration](configuration.md#change-the-kubernetes-version) before
@@ -139,12 +140,14 @@ flowchart LR
     kubernetes["kubernetes<br/>repo · install · crictl<br/>kubelet · verify"]
     control_plane["control_plane<br/>kubeadm init · kubeconfig<br/>Calico · verify"]
     flux["flux<br/>CLI · bootstrap<br/>verify"]
+    k9s["k9s<br/>install · verify"]
 
-    common --> containerd --> kubernetes --> control_plane --> flux
+    common --> containerd --> kubernetes --> control_plane --> flux --> k9s
 ```
 
 Each role also declares the previous one as a dependency in `meta/main.yml`
-(`flux` → `control_plane` → `kubernetes` → `containerd` → `common`). Ansible runs a
+(`flux` → `control_plane` → `kubernetes` → `containerd` → `common`; `k9s`
+also depends on `control_plane`, for the kubeconfig). Ansible runs a
 dependency only once per play, so listing the roles explicitly in `site.yml`
 does not duplicate any work.
 
@@ -173,6 +176,7 @@ The two steps that are not idempotent by nature have explicit guards:
 | `~vagrant/.kube/config` | Copy of `admin.conf` | control_plane |
 | `/opt/flux/<version>/`, `/usr/local/bin/flux` | flux CLI and its link | flux |
 | `/etc/kubernetes/addons/flux/` | Flux bootstrap manifests, as first downloaded | flux |
+| `/opt/k9s/<version>/`, `/usr/local/bin/k9s` | k9s and its link | k9s |
 
 kubeadm itself writes `/etc/kubernetes/{admin,kubelet,controller-manager,scheduler,super-admin}.conf`,
 `/etc/kubernetes/pki/`, `/etc/kubernetes/manifests/` and

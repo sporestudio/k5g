@@ -1,0 +1,8 @@
+---
+- name: Install k9s
+  ansible.builtin.import_tasks: install.yml
+  tags: [k9s, install]
+
+- name: Verify k9s
+  ansible.builtin.import_tasks: verify.yml
+  tags: [k9s, verify]

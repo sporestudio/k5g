@@ -52,7 +52,7 @@ the project's `ansible-playbook`. The steps are:
 1. Vagrant downloads the `ubuntu/jammy64` box (first time only) and creates
    the `k8s-master` VM with two network interfaces: NAT and host-only
    `192.168.56.10`.
-2. Vagrant runs `infra/site.yml`, which applies five roles in order:
+2. Vagrant runs `infra/site.yml`, which applies six roles in order:
    1. `common` upgrades the system (and reboots if a new kernel was installed),
       loads kernel modules, sets sysctl parameters and disables swap.
    2. `containerd` installs and configures the container runtime.
@@ -61,6 +61,7 @@ the project's `ansible-playbook`. The steps are:
       everything is ready.
    5. `flux` installs Flux, which then deploys what
       [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops) declares.
+   6. `k9s` installs k9s, a terminal UI for the cluster.
 3. Each role ends with verification tasks. If the play finishes without
    errors, the cluster is up.
 
@@ -75,7 +76,9 @@ kubectl get nodes -o wide
 ```
 
 The `vagrant` user already has a kubeconfig in `~/.kube/config`. The current
-context is `kubernetes-admin@k5g`.
+context is `kubernetes-admin@k5g`. For a terminal UI over the same
+kubeconfig, run `k9s` (`k9s --readonly` to browse without changing
+anything; `?` lists the keys).
 
 To talk to containerd directly, use `sudo crictl ...`. The containerd socket
 is only accessible to root.
