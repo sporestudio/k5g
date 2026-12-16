@@ -226,17 +226,29 @@ tracker:
   relationships, not only in text.
 - Every story and epic has a milestone (`v0.2.0` for Phase 2) and area
   labels (`platform`, `ims`, `ci`, `testing`, `security`, `documentation`).
-- A [project board](https://github.com/users/sporestudio/projects) shows the
-  stories of both repositories in one Kanban: Backlog, Ready, In progress,
-  In review, Done.
+- The [k5g project board](https://github.com/users/sporestudio/projects/8)
+  shows the issues of both repositories in one Kanban:
+
+  | Column | Meaning |
+  | --- | --- |
+  | Todo | Planned, not started. New issues land here |
+  | In Progress | A branch exists and work is ongoing |
+  | Testing | The PR is open: under review, and being verified on the VM |
+  | Done | Closed: the PR was merged |
 
 The life of a story:
 
-1. Move it to *In progress* and create the branch: `feat/<issue>-<slug>`.
+1. Move it to *In Progress* and create the branch: `feat/<issue>-<slug>`.
 2. Open the PR with `Closes #<issue>` (or `Part of ...` for intermediate
-   PRs in the other repository). The story moves to *In review*.
+   PRs in the other repository), and move the story to *Testing*.
 3. When the PR is merged into the default branch, GitHub closes the story
    and the board moves it to *Done*.
+
+The board's built-in workflows add new issues and sub-issues to *Todo*,
+and move them to *Done* when they close or their PR is merged. Linking a PR leaves the story in *In Progress*. The moves to *In
+Progress* and *Testing* are made by hand, on the board or with
+`gh project item-edit`, which needs the `project` scope in the GitHub CLI
+token (`gh auth refresh -s project`).
 
 GitHub only closes issues for PRs merged into the default branch. That is
 why `dev`, where PRs land, is the default branch of `k5g`.
