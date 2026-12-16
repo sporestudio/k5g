@@ -1,6 +1,6 @@
 ---
 - name: Read k9s version
-  ansible.builtin.command: "{{ k9s_path }} version --short"
+  ansible.builtin.command: "{{ k9s_link }} version --short"
   register: k9s_version_output
   changed_when: false
 
