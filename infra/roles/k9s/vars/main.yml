@@ -6,4 +6,4 @@ k9s_release_url: "https://github.com/derailed/k9s/releases/download/v{{ k9s_vers
 # One directory per version: a bump unpacks next to the old one and only the
 # link changes.
 k9s_dir: "/opt/k9s/{{ k9s_version }}"
-k9s_path: "/usr/local/bin/k9s"
+k9s_link: "/usr/local/bin/k9s"
