@@ -213,7 +213,12 @@ provider.
 - OpenBao stores its data with integrated storage (Raft) on a local-path
   volume, so secrets survive a pod restart.
 - ESO authenticates with the Kubernetes auth method (its service account
-  token), not with a static token.
+  token), not with a static token. The token carries the audience `openbao`,
+  so the Kubernetes API rejects it if it leaks. ESO can read and write
+  secrets, but not delete them.
+- Secrets live in the KV v2 mount `kv`, under `<namespace>/<component>`.
+- Traffic to OpenBao is plain HTTP. It never leaves the single node; a
+  multi-node cluster needs TLS here.
 - Each component declares the `ExternalSecret`s it needs in `k5g-gitops`.
   The `Secret` objects themselves never appear in Git.
 
@@ -239,7 +244,8 @@ never overwrites it.
 **Administration.** There is no root token. An administrator gets a
 short-lived token by logging in with a Kubernetes service account bound to
 the administrator role, and uses it in the CLI or the UI, reached with
-`kubectl port-forward`.
+`kubectl port-forward`
+([Administer OpenBao](../operations.md#administer-openbao)).
 
 Keeping the seal key inside the cluster it protects defeats the purpose of
 sealing. This is acceptable only because the lab is disposable and holds no
@@ -541,7 +547,7 @@ checks before the next starts.
 | 4 | `k5g` | `feat/flux-role` | Ansible role `flux`, applies `flux-system` from `k5g-gitops` |
 | 5 | `k5g-gitops` | `feat/platform-controllers` | local-path-provisioner, ESO, mariadb-operator |
 | 6 | `k5g` | `feat/58-openbao` | Switch from Vault to OpenBao; retire `tools/vault-bootstrap` |
-| 7 | `k5g-gitops` | `feat/platform-configs` | OpenBao and its seal key, `ClusterSecretStore` |
+| 7 | `k5g-gitops` | `feat/2-openbao` | OpenBao and its seal key, `ClusterSecretStore` |
 | 8 | `k5g` | `feat/ims-images` | `images/pyhss`, `images/rtpengine`, CI build and push to GHCR |
 | 9 | `k5g` | `feat/pyhss-chart` | `charts/pyhss`, `tools/hss-provisioner` |
 | 10 | `k5g-gitops` | `feat/ims-data-hss` | MariaDB CRs, Valkey, `ims-dns`, PyHSS and subscribers |
