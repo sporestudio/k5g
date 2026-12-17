@@ -222,8 +222,9 @@ encrypted and the key is only in memory. Three pieces make the lab come up
 on its own, also after a VM reboot:
 
 1. **The seal key.** An ESO `Password` generator creates a 32-character key
-   and an `ExternalSecret` with `refreshPolicy: CreatedOnce` keeps it in a
-   `Secret`. This needs ESO but not OpenBao, so ESO is deployed first.
+   and an `ExternalSecret` keeps it in a `Secret`, with
+   `refreshPolicy: CreatedOnce` and `target.immutable: true`. This needs ESO
+   but not OpenBao, so ESO is deployed first.
 2. **Automatic unseal.** OpenBao mounts that `Secret` and reads it with
    `seal "static"`, at every start.
 3. **Self-initialization.** The `initialize` stanza of its configuration runs
@@ -521,9 +522,11 @@ If the estimate proves wrong, the first lever is the VM size in the
 - **OpenBao's `initialize` stanza runs once.** Editing it later changes
   nothing in a cluster that already started. If it fails halfway, the root
   token is already revoked: delete the volume and start again.
-- **Losing the static seal key loses every secret.** Its `ExternalSecret` uses
-  `CreatedOnce` and `creationPolicy: Orphan`, so neither a refresh nor a prune
-  replaces or deletes it.
+- **Losing the static seal key loses every secret.**
+  `refreshPolicy: CreatedOnce` is not enough to protect it: tested on the lab,
+  ESO generated a new key when the `ExternalSecret` was deleted and created again. With
+  `creationPolicy: Orphan` the `Secret` outlives its `ExternalSecret`, and
+  with `target.immutable: true` ESO never replaces its value.
 
 ## Implementation plan
 
