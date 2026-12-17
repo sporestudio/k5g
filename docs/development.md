@@ -86,11 +86,40 @@ It turns several rules of this page into automatic checks:
 | [`hooks/stop_check.py`](../.claude/hooks/stop_check.py) | Before a turn ends with uncommitted changes in `infra/`: runs the playbook syntax check |
 | [`hooks/notify.py`](../.claude/hooks/notify.py) | Desktop notification (`notify-send`) when Claude Code waits for input |
 | [`rules/`](../.claude/rules/) | Path-scoped instructions loaded when working on Ansible, YAML, Python or Go files |
+| [`agents/docs-reviewer.md`](../.claude/agents/docs-reviewer.md) | An agent that reviews and fixes the documentation of both repositories (see below) |
+| [`hooks/docs_only.py`](../.claude/hooks/docs_only.py) | Used by that agent only: denies any edit to a file that is not Markdown |
 
 The hooks use only the Python standard library and the pre-commit
 environments, so they need nothing installed beyond `make setup`. Personal
 overrides go in `.claude/settings.local.json`, which is not committed. To
 review or disable a hook, use `/hooks` in Claude Code.
+
+### Reviewing the documentation
+
+The `docs-reviewer` agent checks the documentation of k5g and k5g-gitops
+against what is built: the code and manifests, the merged PRs and closed
+issues, and the lab VM when it runs. It checks versions, variables, paths,
+links and anchors, values repeated in several pages, and the status pages.
+
+It fixes what is clearly wrong in the docs and reports the rest, for example
+when the code may be the one that is wrong. It can only edit Markdown files,
+a rule enforced by `docs_only.py`. It never commits, pushes or changes the
+cluster.
+
+Run it:
+
+- after a story that changes behaviour;
+- before every milestone tag (`v0.2.0`, `v0.3.0`);
+- whenever the docs feel out of date.
+
+In Claude Code, ask for it by name: "Use the docs-reviewer agent to review
+the documentation", or type `@agent-docs-reviewer`. Add a scope to review
+less, for example "only `docs/ims/`". Then:
+
+1. Read its report: what it fixed, and what needs a decision.
+2. Review its changes with `git diff` in both repositories.
+3. Commit them on a `docs/<issue>-<slug>` branch in each repository that
+   changed, and open the PRs as usual.
 
 ## Ansible conventions
 
