@@ -61,6 +61,79 @@ flux resume kustomization <name>                 # hand it back to Flux
 Flux itself is upgraded from `k5g-gitops` as well (its README, "Upgrade
 Flux"). Then bump `flux_version` in the role so the CLI matches.
 
+## Administer OpenBao
+
+OpenBao holds every secret of the lab. It starts, unseals and configures
+itself ([design](ims/design.md#openbao-and-external-secrets)), so daily work
+needs no administrator. Sign in to look at a secret, to type one by hand, or
+to change a policy.
+
+There is no root token and no password. Access to the cluster is the
+credential: you ask Kubernetes for a token of the `openbao-admin` service
+account, and OpenBao exchanges it for one of its own, valid for an hour.
+
+### Get a token
+
+On the VM (`make ssh`):
+
+```bash
+kubectl -n openbao create token openbao-admin --audience openbao \
+  | kubectl -n openbao exec -i openbao-0 -- \
+      bao write -field=token auth/kubernetes/login role=admin jwt=-
+```
+
+It prints the OpenBao token, which starts with `s.`. Treat it as a password:
+it can do everything in OpenBao.
+
+### Use the UI
+
+1. On the host, from `infra/`, open a tunnel to the UI and leave it running.
+   `Ctrl+C` closes it:
+
+   ```bash
+   vagrant ssh -- -t -L 8200:127.0.0.1:8200 kubectl -n openbao port-forward svc/openbao 8200
+   ```
+
+2. Open <http://localhost:8200/ui/>, choose the **Token** method and paste
+   the token.
+3. The secrets are in the `kv` engine, under `<namespace>/<component>`.
+
+A secret typed here exists only in this cluster. If the lab needs it to
+start, declare it in `k5g-gitops` with a generator instead
+([its rules](https://github.com/sporestudio/k5g-gitops/blob/main/.claude/rules/manifests.md#secrets)).
+
+### Use the CLI
+
+`bao` is in the pod. On the VM, open a shell in it and paste the token when
+`bao login` asks for it:
+
+```bash
+kubectl -n openbao exec -it openbao-0 -- sh
+bao login                                     # saves the token in ~/.vault-token
+bao kv list -mount=kv /                       # browse
+bao kv get -mount=kv ims/mariadb              # read
+bao kv put -mount=kv ims/example password=-   # write, reading the value from the keyboard
+rm ~/.vault-token; exit                       # forget the token
+```
+
+End the value with `Ctrl+D` twice, not with `Enter`: the line break would
+become part of it. `kv put` replaces every field of the secret; `kv patch`
+changes only the ones you name.
+
+After a change, External Secrets updates the Kubernetes `Secret` at its next
+refresh (`refreshInterval`, one hour by default). To do it now:
+
+```bash
+kubectl -n ims annotate externalsecret <name> force-sync=$(date +%s) --overwrite
+```
+
+### Change policies, roles or the auth method
+
+They are created by the `initialize` stanzas of the release in `k5g-gitops`,
+which run on the first start only. Change them there, so that a new cluster
+gets them, and apply the same change by hand to the running one, with
+`bao policy write` or `bao write auth/kubernetes/role/<name>`.
+
 ## VM lifecycle
 
 | Action | Command (from `infra/`) | Cluster state afterwards |
