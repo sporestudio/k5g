@@ -53,7 +53,7 @@ to use `kubectl` from your host.
 | Phase | Goal | Status | Milestone |
 | --- | --- | --- | --- |
 | 1. Infrastructure | kubeadm cluster on a Vagrant VM, configured entirely with Ansible | Complete | `v0.1.0` |
-| 2. Telco workloads | IMS on Kubernetes (Kamailio as P/I/S-CSCF, RTPEngine, simplified HSS) and SIP/RTP traffic analysis | Planned | `v0.2.0` |
+| 2. Telco workloads | IMS on Kubernetes (Kamailio as P/I/S-CSCF, RTPEngine, PyHSS as HSS) and SIP/RTP traffic analysis | In progress | `v0.2.0` |
 | 3. Operator | Kubebuilder operator in Go that automates the Phase 2 workloads | Planned | `v0.3.0` |
 
 Each phase builds on the previous one. More detail in the [roadmap](docs/roadmap.md).

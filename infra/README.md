@@ -28,7 +28,9 @@ infra/
     ├── common/              # OS prep: packages, kernel modules, sysctl, swap, time
     ├── containerd/          # Container runtime (CRI)
     ├── kubernetes/          # kubelet, kubeadm, kubectl (+ crictl)
-    └── control_plane/       # kubeadm init, kubeconfig, Calico
+    ├── control_plane/       # kubeadm init, kubeconfig, Calico
+    ├── flux/                # flux CLI and the Flux bootstrap from k5g-gitops
+    └── k9s/                 # k9s, terminal UI for the cluster
 ```
 
 Each role ends with a `verify.yml` that checks the real state (not only that

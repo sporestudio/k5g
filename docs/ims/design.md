@@ -83,7 +83,7 @@ k5g-gitops/
 │   └── lab/
 │       ├── flux-system/              # Flux components and the sync of this repo
 │       ├── infrastructure.yaml       # Flux Kustomizations, in dependency order
-│       └── apps.yaml
+│       └── apps.yaml                 # Flux Kustomization of the IMS, with the lab's values (domain, IPs)
 ├── infrastructure/
 │   ├── controllers/                  # HelmReleases: local-path, ESO, mariadb-operator
 │   │   ├── base/
@@ -93,7 +93,7 @@ k5g-gitops/
 │       └── lab/
 └── apps/
     ├── base/ims/                     # HelmReleases and data objects of the IMS
-    └── lab/                          # Lab values (domain, IPs, subscribers)
+    └── lab/                          # The lab's selection of the IMS, and its subscribers
 ```
 
 The `base`/`lab` split costs little with one cluster, and it is what lets a
@@ -542,15 +542,15 @@ checks before the next starts.
 | # | Repository | Branch | Content |
 | --- | --- | --- | --- |
 | 1 | `k5g` | `docs/phase2-design` | This page, updated roadmap and Git workflow |
-| 2 | `k5g` | `cicd/lint-workflow` | GitHub Actions running the pre-commit hooks |
-| 3 | `k5g-gitops` | `feat/flux-system` | Repository skeleton, Flux manifests for `lab` |
-| 4 | `k5g` | `feat/flux-role` | Ansible role `flux`, applies `flux-system` from `k5g-gitops` |
-| 5 | `k5g-gitops` | `feat/platform-controllers` | local-path-provisioner, ESO, mariadb-operator |
+| 2 | `k5g` | `cicd/35-lint-workflow` | GitHub Actions running the pre-commit hooks |
+| 3 | `k5g-gitops` | `feat/36-flux-system` | Repository skeleton, Flux manifests for `lab` |
+| 4 | `k5g` | `feat/36-flux-role` | Ansible role `flux`, applies `flux-system` from `k5g-gitops` |
+| 5 | `k5g-gitops` | `feat/1-local-path`, `feat/5-ims-dns`, `feat/3-external-secrets` | local-path-provisioner, `ims-dns`, ESO; mariadb-operator still to come |
 | 6 | `k5g` | `feat/58-openbao` | Switch from Vault to OpenBao; retire `tools/vault-bootstrap` |
 | 7 | `k5g-gitops` | `feat/2-openbao` | OpenBao and its seal key, `ClusterSecretStore` |
-| 8 | `k5g` | `feat/ims-images` | `images/pyhss`, `images/rtpengine`, CI build and push to GHCR |
+| 8 | `k5g` | `feat/37-ims-images` | `images/pyhss`, `images/rtpengine`, CI build and push to GHCR |
 | 9 | `k5g` | `feat/pyhss-chart` | `charts/pyhss`, `tools/hss-provisioner` |
-| 10 | `k5g-gitops` | `feat/ims-data-hss` | MariaDB CRs, Valkey, `ims-dns`, PyHSS and subscribers |
+| 10 | `k5g-gitops` | `feat/ims-data-hss` | MariaDB CRs, Valkey, PyHSS and subscribers |
 | 11 | `k5g` | `feat/kamailio-chart` | `charts/kamailio` with the I-CSCF and S-CSCF roles |
 | 12 | `k5g-gitops` | `feat/ims-icscf-scscf` | I-CSCF and S-CSCF releases |
 | 13 | `k5g` | `feat/pcscf-rtpengine` | P-CSCF role, `charts/rtpengine` |
