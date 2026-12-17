@@ -254,3 +254,22 @@ stays in the Git history, up to commit `e49974c`.
 policies or roles is made by hand as administrator, or by recreating
 OpenBao's volume. The tool converged them continuously. That is enough here
 because few clients talk to OpenBao directly: the rest get `Secret`s from ESO.
+
+## 21. mariadb-operator instead of a database chart
+
+**Decision:** MariaDB runs through
+[mariadb-operator](https://github.com/mariadb-operator/mariadb-operator): a
+`MariaDB` object for the server, and `Database`, `User` and `Grant` objects
+for each network function, all in `k5g-gitops`.
+
+**Why:** with a database chart, databases, users and grants come from init
+scripts that run on the first start only. Adding a user later means doing it
+by hand, outside Git. The operator reconciles them like any other object: a
+`User` added in Git appears in MariaDB, and one removed disappears. It is also
+an example of the pattern the Phase 3 operator follows.
+
+**Trade-off:** one more controller to run and upgrade (with its
+webhook and certificate controller), and two charts, because Helm does not
+upgrade CRDs shipped inside a chart. One shared server instead of one per
+network function saves memory on the lab VM; separate users keep each
+function out of the others' data.
