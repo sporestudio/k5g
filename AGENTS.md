@@ -48,7 +48,7 @@ section up to date when the status changes.
 k5g/
 ├── AGENTS.md                 # This file
 ├── CLAUDE.md                 # Imports AGENTS.md for Claude Code
-├── .claude/                  # Claude Code: settings, hooks, path-scoped rules
+├── .claude/                  # Claude Code: settings, hooks, agents, path-scoped rules
 ├── README.md                 # Public landing page
 ├── Makefile                  # Entry point for every common task
 ├── pyproject.toml            # Python dev dependencies (Poetry, package-mode = false)
@@ -300,7 +300,8 @@ Keep the docs in sync with the code, in the same branch as the change:
 | Project status or open items | `docs/roadmap.md` and the status in this file |
 
 Check that relative links and `#anchors` still resolve after renaming files
-or headings.
+or headings. Before every milestone tag, run the `docs-reviewer` agent
+([Development: Reviewing the documentation](docs/development.md#reviewing-the-documentation)).
 
 ## Phase 2 conventions
 
