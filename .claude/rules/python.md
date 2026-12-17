@@ -13,7 +13,7 @@ Python has two roles in k5g:
 
 1. **Toolchain** (root `pyproject.toml`): Poetry installs ansible-lint (which brings `ansible-core`), yamllint and
    pre-commit into `.venv/`. No application code lives there.
-2. **Tools** (`tools/<name>/`): our own programs from Phase 2 on (`vault-bootstrap`, `hss-provisioner`), each with
+2. **Tools** (`tools/<name>/`): our own programs from Phase 2 on (`hss-provisioner` will be the first), each with
    its own `pyproject.toml`, tests and Dockerfile, held to the strict standard below. See the
    [Phase 2 design](../../docs/ims/design.md#python-standard).
 
@@ -54,6 +54,9 @@ that configuration and add only what they need (tests, coverage).
 - The remote Pyright hook excludes `tools/`: its isolated environment lacks the tools' dependencies. Each tool has a
   local hook `pyright-<name>` that runs the tool's own `.venv/bin/pyright`. A new tool adds that hook, its name to
   `SKIP` in `lint.yml`, and itself to the matrix of `tools.yml`. The tool's `[tool.pyright]` extends the root one.
+- There is no tool today, so the workflow, the hook and the Dependabot entries are not in the repository. Commit
+  `e49974c` is the last one with a complete example (`vault-bootstrap`, retired): start from its files, for example
+  `git show e49974c:.github/workflows/tools.yml`.
 - Ruff's `src` in the root `pyproject.toml` lists `tools/*` and `tools/*/src`, so a tool's package and its `tests`
   package sort as first-party imports.
 - Versioning: the image tag is the `version` in the tool's `pyproject.toml` (SemVer). Any change to `src/`, the
@@ -70,7 +73,7 @@ that configuration and add only what they need (tests, coverage).
   for structured data.
 - Google-style docstrings on every public module, class and function.
 - pytest, coverage at or above 90 %. Test behaviour through the public interface; mock only the network edge
-  (Vault, PyHSS API, Kubernetes API).
+  (PyHSS API, Kubernetes API).
 - Idempotence is part of the contract: running a tool twice against the same state changes nothing the second time,
   and the tests prove it.
 - No side effects at import time. Catch specific exceptions only. Errors go to stderr with a non-zero exit code.

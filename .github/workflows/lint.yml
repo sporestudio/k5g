@@ -51,11 +51,7 @@ jobs:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
-      # The tools' Pyright hooks need each tool's virtualenv; the Tools
-      # workflow runs Pyright and the tests there.
       - name: Run every hook on every file
-        env:
-          SKIP: pyright-vault-bootstrap
         run: poetry run pre-commit run --all-files --show-diff-on-failure
 
   syntax:
