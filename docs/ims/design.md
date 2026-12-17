@@ -255,7 +255,8 @@ real secrets; production uses auto-unseal with a KMS or an HSM.
 
 Instead of a database chart, the lab declares databases as custom resources:
 a `MariaDB` object for the server, and `Database`, `User` and `Grant` objects
-per consumer. Passwords come from `Secret`s created by ESO.
+per consumer. Passwords come from `Secret`s created by ESO
+([decision 21](../design-decisions.md#21-mariadb-operator-instead-of-a-database-chart)).
 
 There is **one MariaDB instance** shared by the IMS, with a separate database
 and user per network function. A production network gives each function its
@@ -271,6 +272,30 @@ Consumers:
 
 The P-CSCF and S-CSCF keep their registration state in memory. A restart
 forces the user agents to register again, which is fine for a lab.
+
+As built:
+
+- **Server:** MariaDB 12.3.4, the LTS series, at `mariadb.ims.svc:3306`, with
+  a 1 GiB local-path volume. The image is pinned by tag only: the operator
+  reads the version from the tag and documents `<image>:<tag>` as the only
+  supported format.
+- **Passwords:** one `PushSecret` per credential writes a generated password
+  to OpenBao once, and one `ExternalSecret` reads it back into its own
+  `Secret` (key `password`):
+
+  | Secret | OpenBao path and property | Used by |
+  | --- | --- | --- |
+  | `mariadb-root` | `ims/mariadb`, `root-password` | mariadb-operator |
+  | `pyhss-database` | `ims/pyhss`, `database-password` | mariadb-operator (user `pyhss`), later PyHSS |
+  | `icscf-database` | `ims/icscf`, `database-password` | mariadb-operator (user `icscf`), later the I-CSCF |
+
+- **Access:** each user has `ALL PRIVILEGES` on its own database and nothing
+  else.
+- **Removing an object from Git:** a `Database` is kept (`cleanupPolicy: Skip`),
+  so data is never dropped by mistake; a `User` and its `Grant` are deleted.
+- **The CRDs** carry `helm.sh/resource-policy: keep`. Deleting a CRD deletes
+  every object of its kind, so without it an uninstall of the CRD chart would
+  delete the server and its data.
 
 ## IMS components
 
@@ -305,7 +330,7 @@ requests straight to the S-CSCF recorded for the user.
 | Media relay | RTPEngine 12.5.1.31 | Own build, `images/rtpengine` | `charts/rtpengine` |
 | IMS DNS | CoreDNS | Upstream | Upstream CoreDNS chart, values in `k5g-gitops` |
 | PyHSS cache and queue | Valkey 9.2.2 | `valkey/valkey:9.2.2` | To be decided (see [Open questions](#open-questions)) |
-| Database | MariaDB | Chosen by mariadb-operator | CRs in `k5g-gitops` |
+| Database | MariaDB 12.3.4 | `mariadb:12.3.4` (official, LTS) | CRs in `k5g-gitops` |
 
 ### Kamailio: P-CSCF, I-CSCF and S-CSCF
 
@@ -545,12 +570,12 @@ checks before the next starts.
 | 2 | `k5g` | `cicd/35-lint-workflow` | GitHub Actions running the pre-commit hooks |
 | 3 | `k5g-gitops` | `feat/36-flux-system` | Repository skeleton, Flux manifests for `lab` |
 | 4 | `k5g` | `feat/36-flux-role` | Ansible role `flux`, applies `flux-system` from `k5g-gitops` |
-| 5 | `k5g-gitops` | `feat/1-local-path`, `feat/5-ims-dns`, `feat/3-external-secrets` | local-path-provisioner, `ims-dns`, ESO; mariadb-operator still to come |
+| 5 | `k5g-gitops` | `feat/1-local-path`, `feat/5-ims-dns`, `feat/3-external-secrets`, `feat/4-mariadb-operator` | local-path-provisioner, `ims-dns`, ESO, mariadb-operator and the MariaDB server with its databases |
 | 6 | `k5g` | `feat/58-openbao` | Switch from Vault to OpenBao; retire `tools/vault-bootstrap` |
 | 7 | `k5g-gitops` | `feat/2-openbao` | OpenBao and its seal key, `ClusterSecretStore` |
 | 8 | `k5g` | `feat/37-ims-images` | `images/pyhss`, `images/rtpengine`, CI build and push to GHCR |
 | 9 | `k5g` | `feat/pyhss-chart` | `charts/pyhss`, `tools/hss-provisioner` |
-| 10 | `k5g-gitops` | `feat/ims-data-hss` | MariaDB CRs, Valkey, PyHSS and subscribers |
+| 10 | `k5g-gitops` | `feat/ims-data-hss` | Valkey, PyHSS and subscribers |
 | 11 | `k5g` | `feat/kamailio-chart` | `charts/kamailio` with the I-CSCF and S-CSCF roles |
 | 12 | `k5g-gitops` | `feat/ims-icscf-scscf` | I-CSCF and S-CSCF releases |
 | 13 | `k5g` | `feat/pcscf-rtpengine` | P-CSCF role, `charts/rtpengine` |

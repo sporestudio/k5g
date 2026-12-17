@@ -144,6 +144,22 @@ should only happen with manual `kubectl` commands.
 **Fix:** `kubectl wait --for=condition=Established crd/installations.operator.tigera.io`,
 then apply again.
 
+## GitOps
+
+### A Flux Kustomization fails after a reboot with `failed calling webhook`
+
+For example: `ClusterSecretStore/openbao dry-run failed ... failed calling
+webhook "validate.clustersecretstore.external-secrets.io" ... connection refused`.
+
+**Cause:** after a reboot, Flux reconciles every Kustomization at once. A
+dependency still shows the `Ready` condition from before the reboot, so
+`dependsOn` does not hold the next layer back while the webhook of ESO or
+mariadb-operator is starting.
+
+**Fix:** none needed. Flux retries every two minutes (`retryInterval`), and
+the next attempt succeeds once the webhook runs, about four minutes after
+boot on the lab. To retry now: `flux reconcile kustomization <name>`.
+
 ## Idempotence
 
 ### A second run does not report `changed=0`

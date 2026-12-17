@@ -64,7 +64,7 @@ Planned outcomes:
 - [x] local-path-provisioner, External Secrets Operator and OpenBao running, OpenBao unsealing itself and connected to ESO
 - [x] Versioned PyHSS and RTPEngine images, built and pushed to GHCR by CI
 - [x] IMS DNS (`ims-dns`) resolving the IMS domain
-- [ ] mariadb-operator running, with the first secrets flowing from OpenBao
+- [x] mariadb-operator running, with the first secrets flowing from OpenBao
 - [ ] HSS with test subscribers
 - [ ] SIP registration with Digest-MD5, then AKA
 - [ ] Calls between two test UEs, media through RTPEngine
