@@ -49,7 +49,7 @@ builds the software is separate from the declaration of what runs where.
 [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops) is **public**, so
 Flux reads it over HTTPS without credentials. Locally it is cloned next to
 this repository (`../k5g-gitops`).
-Nothing secret is ever stored in it: secrets live in Vault (see
+Nothing secret is ever stored in it: secrets live in OpenBao (see
 [Secrets](#secrets)).
 
 ### Layout of `k5g`
@@ -85,10 +85,10 @@ k5g-gitops/
 │       ├── infrastructure.yaml       # Flux Kustomizations, in dependency order
 │       └── apps.yaml
 ├── infrastructure/
-│   ├── controllers/                  # HelmReleases: local-path, ESO, Vault, mariadb-operator
+│   ├── controllers/                  # HelmReleases: local-path, ESO, mariadb-operator
 │   │   ├── base/
 │   │   └── lab/
-│   └── configs/                      # Objects that need the controllers' CRDs
+│   └── configs/                      # What needs the controllers' CRDs: OpenBao, its key and its store
 │       ├── base/
 │       └── lab/
 └── apps/
@@ -169,8 +169,8 @@ Installed by Flux, from `infrastructure/`, before any IMS component.
 | --- | --- | --- |
 | Flux | v2.10.2 | GitOps controllers |
 | local-path-provisioner | v0.0.39 | Dynamic `PersistentVolume`s on the node's disk; default `StorageClass` |
-| External Secrets Operator | chart 2.15.0 | Syncs secrets from Vault into Kubernetes `Secret`s |
-| Vault | 2.2.2 (chart 0.35.0) | Source of truth for every secret |
+| External Secrets Operator (ESO) | chart 2.15.0 | Syncs secrets from OpenBao into Kubernetes `Secret`s, and generates passwords |
+| OpenBao | 2.7.3 (chart 0.30.8) | Source of truth for every secret |
 | mariadb-operator | 26.10.2 | Manages MariaDB instances, databases, users and grants as CRs |
 
 ### local-path-provisioner
@@ -198,53 +198,51 @@ The upstream Helm chart is not published to a chart repository, only kept in
 the upstream Git repository (`deploy/chart/local-path-provisioner`), so Flux
 reads it through a `GitRepository` pinned to the `v0.0.39` tag.
 
-### Vault and External Secrets
+### OpenBao and External Secrets
 
 ```text
-Vault (KV v2)  ──►  ClusterSecretStore  ──►  ExternalSecret  ──►  Secret  ──►  pod
- source of truth     how ESO reaches Vault    what to fetch       created by ESO
-                     (Kubernetes auth)
+OpenBao (KV v2)  ──►  ClusterSecretStore  ──►  ExternalSecret  ──►  Secret  ──►  pod
+ source of truth       how ESO reaches it       what to fetch       created by ESO
+                       (Kubernetes auth)
 ```
 
-- Vault stores its data with integrated storage (Raft) on a local-path
+[OpenBao](https://openbao.org/) is the open source (MPL 2.0) fork of
+HashiCorp Vault, with the same API. ESO talks to it through its Vault
+provider.
+
+- OpenBao stores its data with integrated storage (Raft) on a local-path
   volume, so secrets survive a pod restart.
-- ESO authenticates to Vault with the Kubernetes auth method (its service
-  account token), not with a static token.
+- ESO authenticates with the Kubernetes auth method (its service account
+  token), not with a static token.
 - Each component declares the `ExternalSecret`s it needs in `k5g-gitops`.
   The `Secret` objects themselves never appear in Git.
 
-**Unsealing, lab only.** A Vault server starts sealed after every restart,
-including every VM reboot, and a person normally unseals it. That would
-break the reboot test of the definition of done. The lab uses a small tool
-of our own, `tools/vault-bootstrap`, running as a Deployment next to Vault.
-It loops, and on each pass it:
+**First start and restarts.** An OpenBao server starts sealed: its data is
+encrypted and the key is only in memory. Three pieces make the lab come up
+on its own, also after a VM reboot:
 
-1. initializes Vault if needed (one key share), and stores the unseal key
-   and the root token in a Kubernetes `Secret` in the `vault` namespace. The
-   `Secret` is created before `init`, so a missing permission fails before
-   Vault holds keys that could not be saved;
-2. unseals Vault when it is sealed;
-3. ensures the configuration: KV v2 engine, Kubernetes auth, the ESO policy
-   and role;
-4. generates any lab password that does not exist yet (MariaDB users and
-   similar), and never overwrites an existing one (KV v2 check-and-set).
+1. **The seal key.** An ESO `Password` generator creates a 32-character key
+   and an `ExternalSecret` with `refreshPolicy: CreatedOnce` keeps it in a
+   `Secret`. This needs ESO but not OpenBao, so ESO is deployed first.
+2. **Automatic unseal.** OpenBao mounts that `Secret` and reads it with
+   `seal "static"`, at every start.
+3. **Self-initialization.** The `initialize` stanza of its configuration runs
+   on the first start only. It enables KV v2 and the Kubernetes auth method, and
+   writes the policies and roles of ESO and of the administrator. OpenBao
+   then revokes the root token, so none is stored.
 
-The configuration (policies, roles, generated paths) is a YAML file mounted
-from a ConfigMap in `k5g-gitops`; it holds no secret. The tool works with the
-root token, another lab-only shortcut: a scoped token would need its own
-bootstrap. It talks to the Vault and Kubernetes APIs with plain `httpx`, and
-exposes `/healthz` and `/readyz` for its probes. Details in
-[its README](../../tools/vault-bootstrap/README.md).
+**Passwords.** A `PushSecret` with a generator and
+`updatePolicy: IfNotExists` writes a random password to OpenBao once, and
+never overwrites it.
 
-Keeping the unseal key inside the cluster it protects defeats the purpose
-of sealing. This is acceptable only because the lab is disposable and holds
-no real secrets; production uses auto-unseal with a cloud KMS or an HSM. The
-tool is also, in miniature, a reconcile loop: a useful warm-up for the Phase 3
-operator.
+**Administration.** There is no root token. An administrator gets a
+short-lived token by logging in with a Kubernetes service account bound to
+the administrator role, and uses it in the CLI or the UI, reached with
+`kubectl port-forward`.
 
-Vault is licensed under the BSL since 2023. Personal and lab use is allowed.
-[OpenBao](https://openbao.org/) (MPL, v2.7.3) is the open source fork with the
-same API, and a drop-in alternative if the license ever matters.
+Keeping the seal key inside the cluster it protects defeats the purpose of
+sealing. This is acceptable only because the lab is disposable and holds no
+real secrets; production uses auto-unseal with a KMS or an HSM.
 
 ### mariadb-operator
 
@@ -349,7 +347,7 @@ unmodified public source, and its README says where that source is. See
 Subscribers are created through the PyHSS REST API by
 `tools/hss-provisioner`, run as a Kubernetes Job. The list of subscribers
 (IMSI, MSISDN, IMPU) lives in `k5g-gitops`; their keys (Ki, OPc) live in
-Vault. The tool is idempotent: it creates what is missing and updates what
+OpenBao. The tool is idempotent: it creates what is missing and updates what
 differs.
 
 ### RTPEngine
@@ -433,16 +431,21 @@ NetworkPolicy support.
 
 | Secret | Created by | Consumed by |
 | --- | --- | --- |
-| Vault unseal key and root token | `vault-bootstrap` | `vault-bootstrap` only |
-| MariaDB root and per-user passwords | `vault-bootstrap` (random, generated once) | mariadb-operator, PyHSS, I-CSCF |
-| Subscriber keys (Ki, OPc) | To be decided with `hss-provisioner`: `vault-bootstrap` only generates passwords so far | `hss-provisioner` |
+| OpenBao static seal key | ESO `Password` generator, once | OpenBao only |
+| OpenBao root token | OpenBao, which revokes it after its first start | Nobody |
+| MariaDB root and per-user passwords | ESO `PushSecret` with a generator, once | mariadb-operator, PyHSS, I-CSCF |
+| Subscriber keys (Ki, OPc) | To be decided with `hss-provisioner`; the generator can produce them (`encoding: hex`) | `hss-provisioner` |
 
-Test subscriber keys are not real secrets, but they go through Vault anyway,
-because the point is to practise the same path a real key would take.
+Everything the lab needs to start is declared in `k5g-gitops`, so a new
+cluster creates its own secrets. A secret typed in the OpenBao UI exists only
+in that cluster: use the UI to look at secrets and to experiment.
+
+Test subscriber keys are not real secrets, but they go through OpenBao
+anyway, because the point is to practise the same path a real key would take.
 
 ## Python standard
 
-`vault-bootstrap` and `hss-provisioner` are the first Python tools. Each
+`hss-provisioner` will be the first Python tool. Each tool
 lives in `tools/<name>/` with its own `pyproject.toml`, `src/` layout, tests
 and Dockerfile. They follow a strict standard. Its lint and type-check
 configuration lives in the root `pyproject.toml` and already applies to the
@@ -486,7 +489,7 @@ components land:
 | Group | Memory (approx.) |
 | --- | --- |
 | Kubernetes control plane and Calico | 1.8 GiB |
-| Flux, ESO, Vault, mariadb-operator, local-path | 0.9 GiB |
+| Flux, ESO, OpenBao, mariadb-operator, local-path | 0.9 GiB |
 | MariaDB and Valkey | 0.5 GiB |
 | PyHSS (several Python services) | 0.7 GiB |
 | Kamailio x3, RTPEngine, ims-dns | 0.4 GiB |
@@ -515,8 +518,12 @@ If the estimate proves wrong, the first lever is the VM size in the
   credential. Whether the S-CSCF treats it as a password or as HA1 is
   confirmed with the first REGISTER, before writing the provisioning tool's
   final data model.
-- **Vault starts sealed after every reboot.** Without `vault-bootstrap`
-  running, every `ExternalSecret` fails after `vagrant reload`.
+- **OpenBao's `initialize` stanza runs once.** Editing it later changes
+  nothing in a cluster that already started. If it fails halfway, the root
+  token is already revoked: delete the volume and start again.
+- **Losing the static seal key loses every secret.** Its `ExternalSecret` uses
+  `CreatedOnce` and `creationPolicy: Orphan`, so neither a refresh nor a prune
+  replaces or deletes it.
 
 ## Implementation plan
 
@@ -529,9 +536,9 @@ checks before the next starts.
 | 2 | `k5g` | `cicd/lint-workflow` | GitHub Actions running the pre-commit hooks |
 | 3 | `k5g-gitops` | `feat/flux-system` | Repository skeleton, Flux manifests for `lab` |
 | 4 | `k5g` | `feat/flux-role` | Ansible role `flux`, applies `flux-system` from `k5g-gitops` |
-| 5 | `k5g-gitops` | `feat/platform-controllers` | local-path-provisioner, ESO, Vault, mariadb-operator |
-| 6 | `k5g` | `feat/vault-bootstrap` | `tools/vault-bootstrap`, Python standard, image built in CI |
-| 7 | `k5g-gitops` | `feat/platform-configs` | `vault-bootstrap`, `ClusterSecretStore`, default `StorageClass` |
+| 5 | `k5g-gitops` | `feat/platform-controllers` | local-path-provisioner, ESO, mariadb-operator |
+| 6 | `k5g` | `feat/58-openbao` | Switch from Vault to OpenBao; retire `tools/vault-bootstrap` |
+| 7 | `k5g-gitops` | `feat/platform-configs` | OpenBao and its seal key, `ClusterSecretStore` |
 | 8 | `k5g` | `feat/ims-images` | `images/pyhss`, `images/rtpengine`, CI build and push to GHCR |
 | 9 | `k5g` | `feat/pyhss-chart` | `charts/pyhss`, `tools/hss-provisioner` |
 | 10 | `k5g-gitops` | `feat/ims-data-hss` | MariaDB CRs, Valkey, `ims-dns`, PyHSS and subscribers |
