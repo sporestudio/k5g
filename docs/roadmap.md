@@ -54,14 +54,14 @@ Components:
 - **PyHSS** as the HSS (Cx over Diameter)
 - **RTPEngine** as the media relay
 - **Platform:** Flux, local-path-provisioner, External Secrets Operator,
-  Vault, mariadb-operator
+  OpenBao, mariadb-operator
 
 Planned outcomes:
 
 - [x] Phase 2 design written
 - [x] CI running the lint hooks
 - [x] Flux installed by Ansible and syncing [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops)
-- [ ] Platform components running, secrets flowing from Vault
+- [ ] Platform components running, secrets flowing from OpenBao
 - [ ] HSS with test subscribers
 - [ ] SIP registration with Digest-MD5, then AKA
 - [ ] Calls between two test UEs, media through RTPEngine
@@ -77,7 +77,10 @@ management of the Phase 2 IMS. A secondary goal is to learn Go.
 Planned approach:
 
 - Built with [Kubebuilder](https://book.kubebuilder.io/).
-- Custom resources that describe the IMS deployment, reconciled by the operator.
+- First step: a `Subscriber` resource that the operator keeps in sync with
+  PyHSS through its REST API. It is small, and covers the essentials: a CRD,
+  a reconcile loop, status, finalizers. It takes over from `hss-provisioner`.
+- Then: custom resources that describe the IMS deployment, reconciled by the operator.
 - Developed from the host against the lab cluster, using the kubeconfig
   described in [Getting started](getting-started.md#4-use-the-cluster-from-your-host-optional).
 

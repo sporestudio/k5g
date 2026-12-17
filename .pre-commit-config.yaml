@@ -56,21 +56,8 @@ repos:
     hooks:
       - id: pyright
         # Tools have their own dependencies, which this hook's isolated
-        # environment lacks: they get the local hooks below.
+        # environment lacks: each tool adds a local hook (.claude/rules/python.md).
         exclude: ^tools/
-
-  # Pyright from each tool's own virtualenv (`make setup` creates it), so it
-  # sees the tool's dependencies. Same Pyright version as the hook above.
-  # CI skips these hooks and runs `make test` in the Tools workflow instead.
-  - repo: local
-    hooks:
-      - id: pyright-vault-bootstrap
-        name: pyright (tools/vault-bootstrap)
-        language: system
-        entry: tools/vault-bootstrap/.venv/bin/pyright -p tools/vault-bootstrap
-        files: ^tools/vault-bootstrap/
-        types: [python]
-        pass_filenames: false
 
   # Dockerfiles under images/: pinned bases, apt hygiene, shell pitfalls.
   - repo: https://github.com/AleksaC/hadolint-py

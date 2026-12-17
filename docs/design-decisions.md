@@ -194,18 +194,22 @@ after that Flux manages itself from Git, so an upgrade is a PR in
 **Trade-off:** no web UI, and Flux upgrades mean regenerating its manifests
 by hand.
 
-## 17. Vault and External Secrets Operator for secrets
+## 17. OpenBao and External Secrets Operator for secrets
 
-**Decision:** Vault is the source of truth for secrets; ESO copies them into
-Kubernetes `Secret`s. A lab-only tool initializes and unseals Vault.
+**Decision:** OpenBao is the source of truth for secrets; External Secrets
+Operator (ESO) copies them into Kubernetes `Secret`s.
 
 **Why:** secrets never touch Git, and the lab practises the same path real
 platforms use. The alternatives that encrypt secrets into Git (SOPS, Sealed
-Secrets) are simpler but teach a different model.
+Secrets) are simpler but teach a different model. OpenBao rather than
+HashiCorp Vault, the first choice: the API is the same, its license is open
+source (MPL 2.0, while Vault moved to the BSL in 2023), and it can unseal and
+initialize itself from its configuration file, see
+[decision 20](#20-no-bootstrap-tool-for-openbao).
 
-**Trade-off:** the heaviest option, and the lab-only unseal keeps the key
-inside the cluster it protects, which is only acceptable because the lab
-holds no real secrets.
+**Trade-off:** the heaviest option, and Vault is the better-known name. The
+seal key stays inside the cluster it protects, which is only acceptable
+because the lab holds no real secrets.
 
 ## 18. `hostNetwork` for the P-CSCF and RTPEngine
 
@@ -233,19 +237,20 @@ reference this lab draws on.
 **Trade-off:** the upstream image has no version tags, so the project builds
 its own.
 
-## 20. `vault-bootstrap`: a reconcile loop on plain HTTP
+## 20. No bootstrap tool for OpenBao
 
-**Decision:** a small Python tool of our own, run as a Deployment, keeps the
-lab's Vault initialized, unsealed and configured. It calls the Vault and
-Kubernetes APIs with `httpx`, not with `hvac` and the `kubernetes` client.
+**Decision:** OpenBao and ESO initialize, unseal and configure everything from
+manifests. The project's own tool for that, `vault-bootstrap`, was written for
+Vault and removed before it was ever deployed.
 
-**Why:** Vault seals again on every restart, so a one-off Job is not enough,
-and a loop also converges the configuration (KV engine, Kubernetes auth,
-policies, roles, generated passwords) from a ConfigMap. The tool uses about a
-dozen endpoints: plain HTTP keeps the image small and the types strict, and
-the tests replace only the transport with in-memory fakes of both APIs. It is
-also a first reconcile loop before the Phase 3 operator.
+**Why:** each of its jobs already exists in a component the lab runs anyway:
+OpenBao's `seal "static"` and `initialize` stanza, and ESO's `Password`
+generator and `PushSecret` with `updatePolicy: IfNotExists`. The tool also
+needed the root token in a `Secret`; now OpenBao revokes it after the first
+start. Keeping code that nothing uses is debt, even when it is tested. It
+stays in the Git history, up to commit `e49974c`.
 
-**Trade-off:** the unseal key sits in a `Secret` next to Vault and the tool
-uses the root token; both are acceptable only in a lab with no real secrets.
-The project owns a few hundred lines that existing clients would cover.
+**Trade-off:** the `initialize` stanza runs only once, so a later change of
+policies or roles is made by hand as administrator, or by recreating
+OpenBao's volume. The tool converged them continuously. That is enough here
+because few clients talk to OpenBao directly: the rest get `Secret`s from ESO.

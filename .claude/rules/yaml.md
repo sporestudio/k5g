@@ -72,7 +72,7 @@ YAML guesses types. Quote any value whose type matters:
 - `k5g-gitops` has its own `AGENTS.md` and `.claude/rules/manifests.md`: they win for files in that repository.
 - Order dependencies with `dependsOn` (Flux `Kustomization` and `HelmRelease`), not with retries.
 - Lab-specific values go under `clusters/lab/` or `*/lab/` overlays; `base/` stays cluster-agnostic.
-- The repo is public: no `Secret` objects, only `ExternalSecret`s that reference Vault paths.
+- The repo is public: no `Secret` objects, only `ExternalSecret`s that reference OpenBao paths.
 
 ## Secrets
 

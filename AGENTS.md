@@ -62,7 +62,6 @@ k5g/
 ├── docs/                     # Documentation (index: docs/README.md)
 │   └── roles/                # One reference page per Ansible role
 ├── images/                   # Phase 2: images of upstream software (pyhss, rtpengine)
-├── tools/                    # Phase 2: our own Python tools (vault-bootstrap), one Poetry project each
 └── infra/                    # Phase 1
     ├── Vagrantfile           # VM k8s-master: 4 vCPU, 8 GiB, 192.168.56.10
     ├── ansible.cfg
@@ -83,8 +82,8 @@ k5g/
 
 `images/` holds the Dockerfiles that package upstream software (PyHSS,
 RTPEngine); see [its README](images/README.md) for the tag and pinning rules.
-`tools/` holds our own Python code, each tool with its own `pyproject.toml`,
-`.venv/`, tests, Dockerfile and README. Planned, not created yet: for Phase 2
+Planned, not created yet: for Phase 2 `tools/` (our own Python code, each tool
+with its own `pyproject.toml`, `.venv/`, tests, Dockerfile and README),
 `charts/` (our Helm charts), `tests/` (SIPp scenarios); for Phase 3 `operator/`. See the [Phase 2 design](docs/ims/design.md#layout-of-k5g).
 
 A second repository, [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops),
@@ -107,7 +106,7 @@ from then on Flux manages itself from its `main` branch
 | Flux | v2.10.2 | Manifests in `k5g-gitops`; the `flux` role installs it once and the CLI |
 | ansible-core | >= 2.16 (2.21 in the venv) | Collections: `community.general`, `ansible.posix` |
 
-Phase 2 components (Flux, Vault, Kamailio, PyHSS, ...) and their versions are
+Phase 2 components (Flux, OpenBao, Kamailio, PyHSS, ...) and their versions are
 listed in the [Phase 2 design](docs/ims/design.md#platform-components).
 
 Versions depend on each other: the Kubernetes version, the pause image and the
@@ -311,7 +310,7 @@ Firm points:
 - Everything in the cluster after Phase 1 is deployed by Flux from
   `k5g-gitops`. Do not `kubectl apply` or `helm install` by hand, except to
   debug; Flux reverts manual changes anyway.
-- Secrets live in Vault and reach pods through External Secrets. No secret
+- Secrets live in OpenBao and reach pods through External Secrets. No secret
   in either repository, not even a lab one.
 - Every change to a chart bumps `version` in `Chart.yaml` (SemVer).
   `appVersion` is the version of the deployed software.
