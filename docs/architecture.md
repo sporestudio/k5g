@@ -151,7 +151,7 @@ also depends on `control_plane`, for the kubeconfig). Ansible runs a
 dependency only once per play, so listing the roles explicitly in `site.yml`
 does not duplicate any work.
 
-The two steps that are not idempotent by nature have explicit guards:
+The three steps that are not idempotent by nature have explicit guards:
 
 - `kubeadm init` only runs while `/etc/kubernetes/admin.conf` does not exist.
 - `kubectl apply` for Calico only runs when the downloaded manifests or the
