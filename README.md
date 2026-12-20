@@ -93,6 +93,13 @@ k5g/
 Vagrant, VirtualBox, Ubuntu 22.04, Ansible (ansible-core, run from a Poetry
 virtualenv), kubeadm, containerd, Calico, pre-commit, yamllint and ansible-lint.
 
+## Contributing
+
+Bug reports, small fixes and advice are welcome: see
+[Contributing](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+Report vulnerabilities in private, as the [security policy](SECURITY.md)
+explains.
+
 ## License
 
 [MIT](LICENSE)
