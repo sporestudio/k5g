@@ -16,6 +16,8 @@ repos:
       - id: end-of-file-fixer
       - id: check-yaml
         args: ['--allow-multiple-documents']
+        # Helm templates are Go templates, not YAML: `make charts` checks them.
+        exclude: ^charts/[^/]+/templates/
       - id: check-added-large-files
         args: ['--maxkb=1000']
       - id: check-merge-conflict
@@ -36,7 +38,7 @@ repos:
         # active interpreter (3.12 locally and in CI) instead.
         language_version: python3
         files: \.(yaml|yml)$
-        exclude: ^(\.github/|docs/)
+        exclude: ^(\.github/|docs/|charts/)
 
   - repo: https://github.com/DavidAnson/markdownlint-cli2
     rev: v0.24.2

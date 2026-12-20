@@ -35,6 +35,7 @@ Ansible collections are declared in `infra/requirements.yml`
 make lint     # every pre-commit hook on every file
 make syntax   # ansible-playbook --syntax-check
 make test     # Pyright strict and pytest for every tool under tools/
+make charts   # helm lint and kubeconform for every chart under charts/
 ```
 
 The pre-commit hooks ([`.pre-commit-config.yaml`](../.pre-commit-config.yaml)):
@@ -43,7 +44,7 @@ The pre-commit hooks ([`.pre-commit-config.yaml`](../.pre-commit-config.yaml)):
 | --- | --- |
 | pre-commit-hooks | Trailing whitespace, end of file, YAML syntax, files over 1000 KB, merge markers, private keys, mixed line endings |
 | yamllint | [`.yamllint.yml`](../.yamllint.yml): default rules, 2-space indentation, lines over 160 characters as warnings |
-| ansible-lint | [`.ansible-lint.yml`](../.ansible-lint.yml): `moderate` profile; `.github/`, `docs/`, `ims/` and `operator/` are excluded |
+| ansible-lint | [`.ansible-lint.yml`](../.ansible-lint.yml): `moderate` profile; `.github/`, `charts/`, `docs/`, `ims/` and `operator/` are excluded |
 | markdownlint-cli2 | [`.markdownlint.yml`](../.markdownlint.yml): 160-character lines, inline HTML allowed |
 | ruff-check, ruff-format | `[tool.ruff]` in [`pyproject.toml`](../pyproject.toml): every rule enabled, Google docstrings, 120-character lines; each exclusion has its reason in a comment |
 | pyright | `[tool.pyright]` in [`pyproject.toml`](../pyproject.toml): strict mode. Skips `tools/`, whose dependencies its isolated environment lacks |
@@ -62,6 +63,7 @@ CI runs on every pull request into `dev` or `main`:
 | [`lint.yml`](../.github/workflows/lint.yml) | Playbook syntax | `make syntax`: parses the playbook and resolves roles and collections, without a VM |
 | [`conventions.yml`](../.github/workflows/conventions.yml) | PR title and commit messages | The PR title (it goes into the merge commit) and every commit of the PR, with the same commit-msg hook |
 | [`images.yml`](../.github/workflows/images.yml) | one per image | Only when `images/` changes: builds each image, runs its `smoke-test.sh`, and fails if a published image changed without a new `VERSION`. On `dev`, pushes tags that do not exist yet to GHCR ([Images](../images/README.md)) |
+| [`charts.yml`](../.github/workflows/charts.yml) | Lint and validate | Only when `charts/` changes: runs `make charts`, and fails if a chart changed without a new `version` ([Charts](../charts/README.md)) |
 
 [Dependabot](../.github/dependabot.yml) opens a weekly PR when a GitHub
 Action used by the workflows, or the base image of an image under `images/`,

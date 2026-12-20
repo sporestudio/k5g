@@ -1,0 +1,105 @@
+---
+# Default values of the pyhss chart. The defaults describe the k5g lab; a
+# release must only set what differs. The database and its Secret must exist.
+
+# Name of every object, the Service included. Empty: the release name, plus
+# "-pyhss" if the release name does not contain it. The lab sets "hss", so
+# that ims-dns resolves hss.<IMS domain> to this Service.
+fullnameOverride: ""
+
+image:
+  # Built from images/pyhss.
+  repository: ghcr.io/sporestudio/k5g/pyhss
+  # Exact tag, <PyHSS version>-r<revision>. Tags are immutable.
+  tag: 2.0.2-r1
+
+hss:
+  # Diameter identity (Origin-Host AVP). The CSCFs are configured with this
+  # exact name. It is also the hostname of the pod, because PyHSS finds some of
+  # its queues by hostname, so it is limited to 64 characters.
+  originHost: hss.ims.mnc001.mcc001.3gppnetwork.org
+  # Diameter realm (Origin-Realm AVP).
+  originRealm: ims.mnc001.mcc001.3gppnetwork.org
+  # Home network. Quoted: 001 is a string, not the number 1.
+  mcc: "001"
+  mnc: "01"
+  # SIP URIs of the S-CSCFs. The HSS gives one of them, at random, to the
+  # I-CSCF for a user that is not registered yet.
+  scscfPool:
+    - sip:scscf.ims.mnc001.mcc001.3gppnetwork.org:6060
+  # DEBUG, INFO, WARNING, ERROR or CRITICAL. DEBUG logs whole Diameter messages,
+  # authentication vectors included.
+  logLevel: INFO
+
+api:
+  # Secret with the key that clients must send in the Provisioning-Key header
+  # to change anything. Empty name: no key is asked for, and any pod that
+  # reaches the API can create or delete subscribers. Reading never needs the
+  # key, but the API does not return Ki or OPc.
+  provisioningKeySecret:
+    name: ""
+    key: provisioning-key
+
+database:
+  # MariaDB server, as host or host:port.
+  host: mariadb
+  # Database and user. PyHSS creates its tables on the first start.
+  name: pyhss
+  username: pyhss
+  # Secret with the password of that user. A new password is read on the next
+  # start of the pod.
+  passwordSecret:
+    name: pyhss-database
+    key: password
+  # Connections each engine may open. There are three engines (one in hss, two
+  # in api), so the user needs at least three times this number:
+  # mariadb-operator allows 10 per user by default.
+  poolSize: 3
+
+# Queue between the PyHSS services. It runs in the same pod, reachable only
+# from there, and stores nothing on disk.
+valkey:
+  image:
+    repository: docker.io/valkey/valkey
+    tag: 9.2.2
+    # Digest of the tag above: change both together.
+    digest: sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
+  # Memory for data. PyHSS also queues its log lines, which nothing reads, so
+  # this limit is what keeps them from growing. Keep the memory limit of the
+  # container at three times this number or more: deleting a long queue needs
+  # room of its own.
+  maxMemory: 32mb
+
+# Requests and limits of each container. No CPU limits: they would only slow
+# down the start of the Python services.
+resources:
+  diameter:
+    requests:
+      cpu: 25m
+      memory: 96Mi
+    limits:
+      memory: 256Mi
+  hss:
+    requests:
+      cpu: 25m
+      memory: 96Mi
+    limits:
+      memory: 256Mi
+  api:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+  metrics:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+  valkey:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 128Mi

@@ -1,0 +1,80 @@
+---
+# Checks the Helm charts under charts/: lint, schemas of what they render, and
+# a new chart version when a chart changed.
+name: Charts
+
+"on":
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - charts/**
+      - .github/workflows/charts.yml
+  push:
+    branches: [dev]
+    paths:
+      - charts/**
+      - .github/workflows/charts.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: charts-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HELM_VERSION: 4.3.0
+  HELM_SHA256: 86584a54def73570558f66f5111cc53dfed56689637ae32c1201205d494f54fb
+  KUBECONFORM_VERSION: 0.8.0
+  KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+
+jobs:
+  validate:
+    name: Lint and validate
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # to compare the charts with the base
+
+      # Flux only upgrades a release when the chart version changes, so a
+      # change without a new version would never reach the cluster.
+      - name: Require a new version when a chart changed
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          status=0
+          for file in charts/*/Chart.yaml; do
+            chart=$(dirname "$file")
+            # A new chart has nothing to compare with.
+            git cat-file -e "$BASE_SHA:$file" 2> /dev/null || continue
+            git diff --quiet "$BASE_SHA...HEAD" -- "$chart" && continue
+            old=$(git show "$BASE_SHA:$file" | sed -n 's/^version: //p')
+            new=$(sed -n 's/^version: //p' "$file")
+            if [ "$old" = "$new" ]; then
+              echo "::error file=$file::$chart changed but its version is still $old: bump it"
+              status=1
+            fi
+          done
+          exit "$status"
+
+      - name: Install helm and kubeconform
+        run: |
+          bin=$RUNNER_TEMP/bin
+          mkdir -p "$bin"
+          cd "$RUNNER_TEMP"
+          curl -fsSLo helm.tar.gz "https://get.helm.sh/helm-v$HELM_VERSION-linux-amd64.tar.gz"
+          curl -fsSLo kubeconform.tar.gz \
+            "https://github.com/yannh/kubeconform/releases/download/v$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz"
+          sha256sum -c - <<SUMS
+          $HELM_SHA256  helm.tar.gz
+          $KUBECONFORM_SHA256  kubeconform.tar.gz
+          SUMS
+          tar -xzf helm.tar.gz -C "$bin" --strip-components 1 linux-amd64/helm
+          tar -xzf kubeconform.tar.gz -C "$bin" kubeconform
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Validate every chart
+        run: make charts

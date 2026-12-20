@@ -15,6 +15,7 @@ target from the repository root.
 | `make syntax` | same, with `--syntax-check` | Check the playbook syntax |
 | `make lint` | `pre-commit run --all-files` | Run every lint hook |
 | `make test` | `poetry run pyright` + `poetry run pytest` in each `tools/<name>` | Type-check and test the Python tools |
+| `make charts` | `charts/validate.sh` | Lint the Helm charts and validate them against the Kubernetes schemas. Needs `helm` and `kubeconform` |
 | `make ssh` | `vagrant ssh` | Open a shell in the VM |
 | `make destroy` | `vagrant destroy -f` | Delete the VM and everything in it |
 

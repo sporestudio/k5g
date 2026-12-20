@@ -1,0 +1,25 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pyhss.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pyhss.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "pyhss.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: diameter
+      port: 3868
+      targetPort: diameter
+      protocol: TCP
+    - name: http-api
+      port: 8080
+      targetPort: http-api
+      protocol: TCP
+    - name: http-metrics
+      port: 9191
+      targetPort: http-metrics
+      protocol: TCP

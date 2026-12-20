@@ -273,3 +273,24 @@ webhook and certificate controller), and two charts, because Helm does not
 upgrade CRDs shipped inside a chart. One shared server instead of one per
 network function saves memory on the lab VM; separate users keep each
 function out of the others' data.
+
+## 22. PyHSS and Valkey in one pod
+
+**Decision:** the [`pyhss` chart](../charts/pyhss/README.md) runs the PyHSS
+services and their Valkey queue as containers of a single pod. There is no
+separate Valkey release.
+
+**Why:** PyHSS 2.0.2 expects its services on one host. The metrics service
+ignores the configured Redis address and always connects to `127.0.0.1:6379`.
+The metrics and API services also look up queues by hostname, while the others
+name them after the Diameter `OriginHost`. Containers of a pod share the
+network and the hostname, so setting `hostnameOverride` to the `OriginHost`
+makes everything match without patching PyHSS. Valkey serves nobody else and
+holds only messages in transit (subscribers are in MariaDB). Inside the pod it
+needs no password, Service or NetworkPolicy.
+
+**Trade-off:** the services cannot be scaled or restarted separately, and an
+upgrade stops the HSS for a few seconds. The alternatives were the official
+[Valkey chart](https://github.com/valkey-io/valkey-helm), good but with
+replication and persistence that a transient queue does not need, and a patched
+PyHSS image, which the project would have to maintain.

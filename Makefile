@@ -6,7 +6,7 @@ PLAYBOOK  := poetry run ansible-playbook -i inventory.yml site.yml
 TOOLS     := $(patsubst %/pyproject.toml,%,$(wildcard tools/*/pyproject.toml))
 TOOL_POETRY = env -u VIRTUAL_ENV poetry -C $(tool)
 
-.PHONY: help setup lint test syntax up provision verify ssh destroy
+.PHONY: help setup lint test charts syntax up provision verify ssh destroy
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -22,6 +22,9 @@ lint: ## Run all pre-commit hooks on every file
 
 test: ## Type-check and test every tool under tools/ (Pyright strict, pytest with coverage)
 	$(foreach tool,$(TOOLS),$(TOOL_POETRY) run pyright && $(TOOL_POETRY) run pytest &&) true
+
+charts: ## Lint and validate every Helm chart under charts/ (needs helm and kubeconform)
+	charts/validate.sh
 
 syntax: ## Check playbook syntax
 	cd $(INFRA_DIR) && $(PLAYBOOK) --syntax-check

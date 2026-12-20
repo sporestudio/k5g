@@ -65,6 +65,7 @@ Planned outcomes:
 - [x] Versioned PyHSS and RTPEngine images, built and pushed to GHCR by CI
 - [x] IMS DNS (`ims-dns`) resolving the IMS domain
 - [x] mariadb-operator running, with the first secrets flowing from OpenBao
+- [x] Helm chart for PyHSS (`charts/pyhss`)
 - [ ] HSS with test subscribers
 - [ ] SIP registration with Digest-MD5, then AKA
 - [ ] Calls between two test UEs, media through RTPEngine

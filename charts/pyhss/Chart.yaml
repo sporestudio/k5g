@@ -1,0 +1,16 @@
+---
+apiVersion: v2
+name: pyhss
+description: PyHSS, the Home Subscriber Server of the k5g IMS lab
+type: application
+# Version of the chart. Bump it on every change (SemVer): Flux only upgrades
+# the release when it changes.
+version: 0.1.0
+# Version of PyHSS.
+appVersion: "2.0.2"
+# The Pod field hostnameOverride is stable, so always enabled, from 1.37.
+kubeVersion: ">=1.37.0-0"
+home: https://github.com/sporestudio/k5g
+sources:
+  - https://github.com/sporestudio/k5g/tree/dev/charts/pyhss
+  - https://github.com/pyhss/pyhss

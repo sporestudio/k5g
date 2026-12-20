@@ -64,6 +64,7 @@ k5g/
 ├── .github/                  # CI workflows, issue forms
 ├── docs/                     # Documentation (index: docs/README.md)
 │   └── roles/                # One reference page per Ansible role
+├── charts/                   # Phase 2: our Helm charts (pyhss)
 ├── images/                   # Phase 2: images of upstream software (pyhss, rtpengine)
 └── infra/                    # Phase 1
     ├── Vagrantfile           # VM k8s-master: 4 vCPU, 6 GiB, 192.168.56.10
@@ -85,9 +86,10 @@ k5g/
 
 `images/` holds the Dockerfiles that package upstream software (PyHSS,
 RTPEngine); see [its README](images/README.md) for the tag and pinning rules.
+`charts/` holds our Helm charts; see [its README](charts/README.md).
 Planned, not created yet: for Phase 2 `tools/` (our own Python code, each tool
 with its own `pyproject.toml`, `.venv/`, tests, Dockerfile and README),
-`charts/` (our Helm charts), `tests/` (SIPp scenarios); for Phase 3 `operator/`. See the [Phase 2 design](docs/ims/design.md#layout-of-k5g).
+`tests/` (SIPp scenarios); for Phase 3 `operator/`. See the [Phase 2 design](docs/ims/design.md#layout-of-k5g).
 
 A second repository, [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops),
 cloned next to this one (`../k5g-gitops`), declares what Flux deploys in each
@@ -138,6 +140,7 @@ reached end of life). See [Change the Kubernetes version](docs/configuration.md#
 | Syntax check | `make syntax` |
 | All lint hooks | `make lint` |
 | Type-check and test the Python tools | `make test` |
+| Lint and validate the Helm charts | `make charts` |
 | Shell in the VM | `make ssh` |
 | Delete the VM | `make destroy` |
 

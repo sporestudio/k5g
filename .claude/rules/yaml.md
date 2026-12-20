@@ -58,8 +58,9 @@ YAML guesses types. Quote any value whose type matters:
 
 ## Helm charts (`charts/`)
 
-- Files under `charts/*/templates/` are Go templates, not YAML: exclude them from yamllint, `check-yaml` and ansible-lint.
-  Validate with `helm lint charts/<name>` and `helm template charts/<name> | kubeconform -strict -summary`.
+- Files under `charts/*/templates/` are Go templates, not YAML: yamllint, `check-yaml` and ansible-lint skip them.
+  Validate with `make charts` (`helm lint` and `kubeconform`). Add a values file in the chart's `ci/` for each option
+  that the defaults leave off.
 - `values.yaml` is real YAML and is linted normally. Document every value with a comment above it.
 - Every change to a chart bumps `version` in `Chart.yaml` (SemVer); `appVersion` is the deployed software's version.
 - Quote templated strings that could be retyped (`{{ .Values.port | quote }}` for env vars, annotations, labels).
