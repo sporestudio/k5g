@@ -6,7 +6,9 @@ helps most, so please read the next section before writing code.
 
 This guide also covers
 [`k5g-gitops`](https://github.com/sporestudio/k5g-gitops), the repository that
-declares what runs in the cluster. Everyone who takes part follows the
+declares what runs in the cluster;
+[its own guide](https://github.com/sporestudio/k5g-gitops/blob/main/CONTRIBUTING.md)
+adds what is different there. Everyone who takes part follows the
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## What helps
@@ -83,4 +85,5 @@ and test it.
 
 ## License
 
-Contributions to k5g are released under its [MIT license](LICENSE).
+Both repositories use the [MIT license](LICENSE), and contributions are
+released under it.
