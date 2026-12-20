@@ -65,6 +65,7 @@ k5g/
 ├── Makefile            # Entry point: setup, up, provision, verify, lint, destroy
 ├── pyproject.toml      # Python dev dependencies (Poetry)
 ├── docs/               # Project documentation
+├── charts/             # Helm charts: PyHSS
 ├── images/             # Container images: PyHSS, RTPEngine
 └── infra/              # Phase 1: Vagrant + Ansible
     ├── Vagrantfile

@@ -1,0 +1,6 @@
+---
+# Values for charts/validate.sh: the optional provisioning key.
+fullnameOverride: hss
+api:
+  provisioningKeySecret:
+    name: pyhss-api

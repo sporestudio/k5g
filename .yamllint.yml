@@ -16,3 +16,4 @@ rules:
 ignore: |
   .vagrant/
   infra/roles/*/molecule/
+  charts/*/templates/

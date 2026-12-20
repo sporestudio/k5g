@@ -1,0 +1,83 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pyhss.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pyhss.labels" . | nindent 4 }}
+data:
+  # The PyHSS configuration without secrets. The init container adds them.
+  # PyHSS does not merge this file with its own defaults, and reads some keys
+  # without one: every section below is needed, also for disabled features.
+  config.yaml: |
+    hss:
+      transport: TCP
+      # A list, of which PyHSS uses the first address.
+      bind_ip: ["0.0.0.0"]
+      bind_port: 3868
+      OriginHost: {{ .Values.hss.originHost | quote }}
+      OriginRealm: {{ .Values.hss.originRealm | quote }}
+      ProductName: PyHSS
+      MCC: {{ .Values.hss.mcc | quote }}
+      MNC: {{ .Values.hss.mnc | quote }}
+      scscf_pool:
+        {{- toYaml .Values.hss.scscfPool | nindent 8 }}
+      # Set to true by the init container when there is a provisioning key.
+      lock_provisioning: false
+      # Template shipped in the image.
+      Default_Sh_UserData: default_sh_user_data.xml
+      send_dwr: false
+      CancelLocationRequest_Enabled: false
+      roaming:
+        inbound:
+          reject_unknown_imsis_with: IMSI_UNKNOWN
+        outbound:
+          allow_undefined_networks: true
+    api:
+      bind_ip: 0.0.0.0
+      bind_port: 8080
+      page_size: 200
+      # Never return Ki and OPc.
+      enable_insecure_auc: false
+    metric:
+      bind_ip: 0.0.0.0
+      bind_port: 9191
+    benchmarking:
+      enabled: false
+    eir:
+      imsi_imei_logging: false
+      no_match_response: 2
+      store_offnet_imsi: false
+      simSwapNotification: false
+    logging:
+      level: {{ .Values.hss.logLevel | quote }}
+      sqlalchemy_sql_echo: false
+      sqlalchemy_pool_recycle: 15
+      sqlalchemy_pool_size: {{ .Values.database.poolSize | int }}
+      sqlalchemy_max_overflow: 0
+    database:
+      db_type: mysql
+      server: {{ .Values.database.host | quote }}
+      username: {{ .Values.database.username | quote }}
+      database: {{ .Values.database.name | quote }}
+    # Valkey, in the same pod. The metrics service ignores this section and
+    # always uses 127.0.0.1:6379.
+    redis:
+      connectionType: tcp
+      host: 127.0.0.1
+      port: 6379
+    webhooks:
+      enabled: false
+      endpoints: []
+    ocs:
+      enabled: false
+      endpoints: []
+    geored:
+      enabled: false
+      sync_actions: []
+      endpoints: []
+    influxdb:
+      enabled: false
+  render-config.py: |
+    {{- .Files.Get "files/render-config.py" | nindent 4 }}

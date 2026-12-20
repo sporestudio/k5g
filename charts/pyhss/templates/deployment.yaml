@@ -1,0 +1,215 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pyhss.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pyhss.labels" . | nindent 4 }}
+spec:
+  # One pod, replaced rather than rolled: a Diameter peer must always reach the
+  # same HSS identity, and two pods would exceed the database connections.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "pyhss.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pyhss.labels" . | nindent 8 }}
+      annotations:
+        # A new configuration starts a new pod: PyHSS reads it only once.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      # The metrics and api services look up queues by hostname, while diameter
+      # and hss name them after OriginHost. Both must be the same.
+      hostnameOverride: {{ .Values.hss.originHost | quote }}
+      # PyHSS does not handle SIGTERM, and Linux does not apply the default
+      # action of a signal to PID 1: every stop would take the whole grace
+      # period. Here PID 1 is the pause container, so SIGTERM works.
+      shareProcessNamespace: true
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Native sidecar: it starts before the services and stops after them.
+        - name: valkey
+          restartPolicy: Always
+          image: {{ printf "%s:%s@%s" .Values.valkey.image.repository (.Values.valkey.image.tag | toString) .Values.valkey.image.digest | quote }}
+          command:
+            - valkey-server
+          args:
+            - --bind
+            - 127.0.0.1
+            # Nothing on disk: the subscribers are in MariaDB.
+            - --save
+            - ""
+            - --appendonly
+            - "no"
+            - --maxmemory
+            - {{ .Values.valkey.maxMemory | quote }}
+            # Every queue has an expiry and can be evicted; the list of
+            # Diameter peers has none and is always kept.
+            - --maxmemory-policy
+            - volatile-lru
+          securityContext:
+            # The valkey user of the image.
+            runAsUser: 999
+            runAsGroup: 999
+            {{- include "pyhss.securityContext" . | nindent 12 }}
+          startupProbe:
+            exec:
+              command: [valkey-cli, ping]
+            periodSeconds: 1
+            failureThreshold: 30
+          livenessProbe:
+            exec:
+              command: [valkey-cli, ping]
+            periodSeconds: 20
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml .Values.resources.valkey | nindent 12 }}
+        - name: render-config
+          {{- include "pyhss.container" . | nindent 10 }}
+          args:
+            - /etc/pyhss-template/render-config.py
+            - /etc/pyhss-template/config.yaml
+            - /etc/pyhss/config.yaml
+          env:
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.passwordSecret.name | quote }}
+                  key: {{ .Values.database.passwordSecret.key | quote }}
+            {{- with .Values.api.provisioningKeySecret }}
+            {{- if .name }}
+            - name: PROVISIONING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .name | quote }}
+                  key: {{ .key | quote }}
+            {{- end }}
+            {{- end }}
+          volumeMounts:
+            - name: template
+              mountPath: /etc/pyhss-template
+              readOnly: true
+            - name: config
+              mountPath: /etc/pyhss
+          resources:
+            {{- toYaml .Values.resources.metrics | nindent 12 }}
+      containers:
+        # The Diameter peer: sockets on one side, queues on the other.
+        - name: diameter
+          {{- include "pyhss.container" . | nindent 10 }}
+          args: [diameterService.py]
+          ports:
+            - name: diameter
+              containerPort: 3868
+              protocol: TCP
+          # Look for the listening socket (port 3868 is 0F1C) instead of
+          # connecting to it: PyHSS would log every probe, and list it as a
+          # Diameter peer.
+          startupProbe:
+            exec:
+              command: [grep, -q, ":0F1C 00000000:0000 0A", /proc/net/tcp]
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: [grep, -q, ":0F1C 00000000:0000 0A", /proc/net/tcp]
+            periodSeconds: 10
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pyhss
+              readOnly: true
+          resources:
+            {{- toYaml .Values.resources.diameter | nindent 12 }}
+        # The HSS logic. It also creates the database tables, and the api
+        # service waits for them. It has no port to probe: when it fails it
+        # exits, and the kubelet starts it again.
+        - name: hss
+          {{- include "pyhss.container" . | nindent 10 }}
+          args: [hssService.py]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pyhss
+              readOnly: true
+          resources:
+            {{- toYaml .Values.resources.hss | nindent 12 }}
+        # REST API to manage subscribers, with Swagger on /docs/.
+        - name: api
+          {{- include "pyhss.container" . | nindent 10 }}
+          args: [apiService.py]
+          ports:
+            - name: http-api
+              containerPort: 8080
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /oam/ping
+              port: http-api
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /oam/ping
+              port: http-api
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /oam/ping
+              port: http-api
+            periodSeconds: 30
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pyhss
+              readOnly: true
+          resources:
+            {{- toYaml .Values.resources.api | nindent 12 }}
+        # Prometheus metrics of the other services. No readiness probe: a
+        # problem here must not take the HSS out of its Service.
+        - name: metrics
+          {{- include "pyhss.container" . | nindent 10 }}
+          args: [metricService.py]
+          ports:
+            - name: http-metrics
+              containerPort: 9191
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /metrics
+              port: http-metrics
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: http-metrics
+            periodSeconds: 30
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pyhss
+              readOnly: true
+          resources:
+            {{- toYaml .Values.resources.metrics | nindent 12 }}
+      volumes:
+        - name: template
+          configMap:
+            name: {{ include "pyhss.fullname" . }}
+        # In memory: it holds the database password.
+        - name: config
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi

@@ -5,6 +5,7 @@ exclude_paths:
   - .cache/
   - .github/
   - .vagrant/
+  - charts/
   - docs/
   - operator/
   - ims/

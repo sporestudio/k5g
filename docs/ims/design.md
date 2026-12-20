@@ -329,7 +329,7 @@ requests straight to the S-CSCF recorded for the user.
 | HSS | PyHSS 2.0.2 | Own build, `images/pyhss` | `charts/pyhss` |
 | Media relay | RTPEngine 12.5.1.31 | Own build, `images/rtpengine` | `charts/rtpengine` |
 | IMS DNS | CoreDNS | Upstream | Upstream CoreDNS chart, values in `k5g-gitops` |
-| PyHSS cache and queue | Valkey 9.2.2 | `valkey/valkey:9.2.2` | To be decided (see [Open questions](#open-questions)) |
+| PyHSS queue | Valkey 9.2.2 | `valkey/valkey:9.2.2` | Sidecar in `charts/pyhss` |
 | Database | MariaDB 12.3.4 | `mariadb:12.3.4` (official, LTS) | CRs in `k5g-gitops` |
 
 ### Kamailio: P-CSCF, I-CSCF and S-CSCF
@@ -364,6 +364,14 @@ port 3868), `hss` (the logic), `api` (REST with Swagger on port 8080),
 `metrics`, `log` and `geored`. It stores subscribers through SQLAlchemy, so
 it can use MariaDB instead of its default SQLite. Valkey, the BSD-licensed
 fork of Redis, provides the Redis protocol.
+
+[`charts/pyhss`](../../charts/pyhss/README.md) runs `diameter`, `hss`, `api`
+and `metrics`, with Valkey as a sidecar, in one pod
+([decision 22](../design-decisions.md#22-pyhss-and-valkey-in-one-pod)). The lab
+does not need `log` (every service already logs to its standard output) or
+`geored`. PyHSS reads its database password only from its configuration file,
+so an init container writes that file to a volume in memory, with the password
+from a `Secret`.
 
 The code implements the Cx answers the CSCFs need: UAA, SAA, LIA, MAA and
 RTR. For MAR it supports **Digest-AKAv1-MD5** and **Digest-MD5**.
@@ -456,7 +464,7 @@ and SRV records are not needed for Phase 2: every hop is configured by name.
 
 Once the flows work, the `ims` namespace gets a default-deny policy plus one
 allow rule per expected flow (SIP between the CSCFs, Cx to PyHSS, PyHSS to
-MariaDB and Valkey, DNS). This is the first real use of Calico's
+MariaDB, DNS). This is the first real use of Calico's
 NetworkPolicy support.
 
 ## Secrets
@@ -522,21 +530,20 @@ components land:
 | --- | --- |
 | Kubernetes control plane and Calico | 1.8 GiB |
 | Flux, ESO, OpenBao, mariadb-operator, local-path | 0.9 GiB |
-| MariaDB and Valkey | 0.5 GiB |
-| PyHSS (several Python services) | 0.7 GiB |
+| MariaDB | 0.5 GiB |
+| PyHSS (four Python services) and Valkey | 0.7 GiB |
 | Kamailio x3, RTPEngine, ims-dns | 0.4 GiB |
 | **Total** | **about 4.3 GiB** |
 
-If the estimate proves wrong, the first lever is the VM size in the
-`Vagrantfile`, then PyHSS services that the lab does not need (`geored`,
-`gsup`).
+PyHSS and Valkey used about 230 MiB, idle, in a test with Docker. If the
+estimate proves wrong, the lever is the VM size in the `Vagrantfile`.
 
 ## Pitfalls known in advance
 
 - **Helm templates are not YAML.** Files under `charts/*/templates/` contain
   Go template syntax, so yamllint, the `check-yaml` hook and ansible-lint
-  reject them. Exclude that path from the three, and validate charts with
-  `helm lint` and `helm template | kubeconform` instead.
+  reject them. The three skip that path, and `make charts` validates the charts
+  with `helm lint` and `helm template | kubeconform` instead.
 - **Kamailio's Diameter peers are configured by FQDN.** The `cdp` module
   must resolve the HSS name and present a matching Origin-Host and Realm.
   A mismatch fails silently from the SIP side: the REGISTER just times out.
@@ -574,8 +581,8 @@ checks before the next starts.
 | 6 | `k5g` | `feat/58-openbao` | Switch from Vault to OpenBao; retire `tools/vault-bootstrap` |
 | 7 | `k5g-gitops` | `feat/2-openbao` | OpenBao and its seal key, `ClusterSecretStore` |
 | 8 | `k5g` | `feat/37-ims-images` | `images/pyhss`, `images/rtpengine`, CI build and push to GHCR |
-| 9 | `k5g` | `feat/pyhss-chart` | `charts/pyhss`, `tools/hss-provisioner` |
-| 10 | `k5g-gitops` | `feat/ims-data-hss` | Valkey, PyHSS and subscribers |
+| 9 | `k5g` | `feat/6-pyhss-chart`, then `tools/hss-provisioner` | `charts/pyhss`, `tools/hss-provisioner` |
+| 10 | `k5g-gitops` | `feat/ims-data-hss` | PyHSS and subscribers |
 | 11 | `k5g` | `feat/kamailio-chart` | `charts/kamailio` with the I-CSCF and S-CSCF roles |
 | 12 | `k5g-gitops` | `feat/ims-icscf-scscf` | I-CSCF and S-CSCF releases |
 | 13 | `k5g` | `feat/pcscf-rtpengine` | P-CSCF role, `charts/rtpengine` |
@@ -589,9 +596,8 @@ checks before the next starts.
 
 Decided during implementation, and recorded here when they are:
 
-- **Valkey packaging.** The official `valkey-io` Helm chart if it fits,
-  otherwise a minimal chart of our own. Bitnami charts are avoided since the
-  2025 change in how Bitnami distributes images.
+- **Valkey packaging.** Decided: a sidecar in the PyHSS pod, no separate chart
+  ([decision 22](../design-decisions.md#22-pyhss-and-valkey-in-one-pod)).
 - **Digest-MD5 credential format** in PyHSS (see
   [Pitfalls](#pitfalls-known-in-advance)).
 - **Measured resource use** against the [budget](#resource-budget).
