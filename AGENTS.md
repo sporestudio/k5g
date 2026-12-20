@@ -50,6 +50,9 @@ k5g/
 ├── CLAUDE.md                 # Imports AGENTS.md for Claude Code
 ├── .claude/                  # Claude Code: settings, hooks, agents, path-scoped rules
 ├── README.md                 # Public landing page
+├── CONTRIBUTING.md           # For outside contributors; links to docs/development.md
+├── CODE_OF_CONDUCT.md        # Contributor Covenant 2.1
+├── SECURITY.md               # Private reports, scope, accepted lab weaknesses
 ├── Makefile                  # Entry point for every common task
 ├── pyproject.toml            # Python dev dependencies (Poetry, package-mode = false)
 ├── poetry.lock

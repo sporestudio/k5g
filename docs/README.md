@@ -32,6 +32,9 @@ overview of the project, see the [main README](../README.md).
 
 ## Contributing and planning
 
+- [Contributing](../CONTRIBUTING.md): what helps, reporting a bug, proposing a
+  change. See also the [Code of Conduct](../CODE_OF_CONDUCT.md) and the
+  [security policy](../SECURITY.md).
 - [Development](development.md): tooling, linting, Ansible conventions and
   the Git workflow.
 - [Roadmap](roadmap.md): phases, milestones and known gaps.
