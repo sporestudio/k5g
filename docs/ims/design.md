@@ -260,7 +260,7 @@ per consumer. Passwords come from `Secret`s created by ESO
 
 There is **one MariaDB instance** shared by the IMS, with a separate database
 and user per network function. A production network gives each function its
-own instance; one instance saves memory on an 8 GiB VM, and the per-function
+own instance; one instance saves memory on a 6 GiB VM, and the per-function
 users keep the access boundaries.
 
 Consumers:
@@ -515,7 +515,7 @@ Wireshark's *Decode As SIP*.
 
 ## Resource budget
 
-Rough estimate for the 8 GiB VM, to be measured with `kubectl top` as
+Rough estimate for the 6 GiB VM, to be measured with `kubectl top` as
 components land:
 
 | Group | Memory (approx.) |

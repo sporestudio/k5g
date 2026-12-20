@@ -26,6 +26,18 @@ configured for the host-only network is not within the allowed ranges.
 **Fix:** enable virtualization in the BIOS/UEFI, and stop other hypervisors
 (KVM, VMware) while the lab runs.
 
+### The VM stops by itself
+
+**Symptom:** `vagrant status` shows `aborted`, and nobody stopped the VM.
+
+**Cause:** usually the host ran out of memory and its kernel killed
+VirtualBox, the largest process. Check it on the host with
+`journalctl -k | grep -i "out of memory"`.
+
+**Fix:** close programs on the host and run `make up`. If it stopped during
+the first install, run `make provision` too. If it happens again, lower
+`vb.memory` in the [`Vagrantfile`](../infra/Vagrantfile).
+
 ## Connecting with Ansible
 
 ### SSH authentication fails
