@@ -9,7 +9,7 @@ then shows how to reach it from the VM and from your host.
 | --- | --- |
 | Linux host, x86_64 | Developed and tested on Arch Linux |
 | CPU virtualization (VT-x / AMD-V) | Enabled in the BIOS/UEFI |
-| 4 CPU cores and at least 8 GiB of free RAM | The VM takes 4 vCPU and 8 GiB |
+| 4 CPU cores and at least 6 GiB of free RAM | The VM takes 4 vCPU and 6 GiB |
 | About 10 GiB of free disk | Vagrant box plus the VM disk (about 5 GiB used after install) |
 | Internet access | apt repositories, container registries, GitHub (Calico manifests) |
 | [VirtualBox](https://www.virtualbox.org/) | Tested with 7.2 |

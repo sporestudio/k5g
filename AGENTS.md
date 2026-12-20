@@ -66,7 +66,7 @@ k5g/
 │   └── roles/                # One reference page per Ansible role
 ├── images/                   # Phase 2: images of upstream software (pyhss, rtpengine)
 └── infra/                    # Phase 1
-    ├── Vagrantfile           # VM k8s-master: 4 vCPU, 8 GiB, 192.168.56.10
+    ├── Vagrantfile           # VM k8s-master: 4 vCPU, 6 GiB, 192.168.56.10
     ├── ansible.cfg
     ├── inventory.yml         # Connection data only
     ├── requirements.yml      # Ansible collections

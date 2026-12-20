@@ -112,8 +112,10 @@ The IP is set in three places, which must agree:
 | `infra/group_vars/control_plane.yml` | `apiserver_advertise_address` |
 
 CPU and memory are set in the `Vagrantfile` (`vb.cpus`, `vb.memory`). kubeadm
-needs at least 2 CPUs and about 1.7 GiB of RAM; 8 GiB leaves room for Phase 2
-workloads.
+needs at least 2 CPUs and about 1.7 GiB of RAM; 6 GiB leaves room for the
+[Phase 2 workloads](ims/design.md#resource-budget). VirtualBox takes the whole
+amount from the host while the VM runs. A change applies on the next boot of
+the VM (`make up` after `vagrant halt`).
 
 On Linux, VirtualBox only allows host-only networks in `192.168.56.0/21` by
 default. To use another range, list it in `/etc/vbox/networks.conf` on the

@@ -14,7 +14,7 @@ pods, certificates, CNI), and it is the same path used for many production
 clusters. A VM also gives the telco workloads in Phase 2 a real network
 interface to work with.
 
-**Trade-off:** slower (about 8 minutes per build) and heavier (8 GiB of RAM)
+**Trade-off:** slower (about 8 minutes per build) and heavier (6 GiB of RAM)
 than kind or k3s.
 
 ## 2. Vagrant with Ansible running on the host
@@ -183,8 +183,8 @@ takes two PRs (chart, then the version bump in `k5g-gitops`).
 **Decision:** Flux, not Argo CD. Its manifests are committed to
 `k5g-gitops` and applied by an Ansible role.
 
-**Why:** Flux is a set of plain controllers with no UI to run, which suits an
-8 GiB VM, and its HelmRelease objects map one to one to Helm releases.
+**Why:** Flux is a set of plain controllers with no UI to run, which suits a
+6 GiB VM, and its HelmRelease objects map one to one to Helm releases.
 Skipping `flux bootstrap` means the cluster only needs read access to a
 public repository: no token, no deploy key, and anyone can still build the
 lab from a clone. Ansible applies the manifests only on the first install;

@@ -16,7 +16,7 @@ This page is a short summary. The full documentation is in [`docs/`](../docs/REA
 
 ```text
 infra/
-├── Vagrantfile              # VM: 4 vCPU, 8 GiB RAM, 192.168.56.10
+├── Vagrantfile              # VM: 4 vCPU, 6 GiB RAM, 192.168.56.10
 ├── ansible.cfg
 ├── inventory.yml            # Connection data only
 ├── requirements.yml         # Ansible collections

@@ -16,7 +16,7 @@ flowchart LR
     end
 
     subgraph vbox["VirtualBox"]
-        subgraph vm["VM k8s-master · Ubuntu 22.04 · 4 vCPU · 8 GiB"]
+        subgraph vm["VM k8s-master · Ubuntu 22.04 · 4 vCPU · 6 GiB"]
             systemd["systemd services<br/>containerd · kubelet"]
             cp["Control plane (static pods)<br/>etcd · kube-apiserver<br/>kube-controller-manager · kube-scheduler"]
             addons["Cluster add-ons<br/>kube-proxy · CoreDNS<br/>Tigera operator · Calico"]
@@ -46,7 +46,7 @@ Defined in [`infra/Vagrantfile`](../infra/Vagrantfile):
 | --- | --- |
 | Box | `ubuntu/jammy64` (Ubuntu 22.04 LTS) |
 | Name / hostname | `k8s-master` |
-| Resources | 4 vCPU, 8 GiB RAM, 40 GB dynamic disk (box default) |
+| Resources | 4 vCPU, 6 GiB RAM, 40 GB dynamic disk (box default) |
 | Networks | NAT (interface `enp0s3`) and host-only `192.168.56.10` (`enp0s8`) |
 | Synced folder | `infra/` mounted at `/vagrant` |
 | SSH key | Vagrant's shared insecure key (`config.ssh.insert_key = false`) |

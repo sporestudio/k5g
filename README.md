@@ -21,7 +21,7 @@ One command creates the VM and installs a working single-node cluster:
 
 | Item | Value |
 | --- | --- |
-| Node | `k8s-master`: Ubuntu 22.04, 4 vCPU, 8 GiB RAM |
+| Node | `k8s-master`: Ubuntu 22.04, 4 vCPU, 6 GiB RAM |
 | Node IP | `192.168.56.10` (VirtualBox host-only network) |
 | Kubernetes | 1.37, installed with kubeadm |
 | Container runtime | containerd 2.x (Docker apt repository) |
@@ -34,7 +34,7 @@ playbook is idempotent: a second run, and a run after a reboot, report
 ## Quick start
 
 You need a Linux host with VirtualBox, Vagrant, Python 3.12 and Poetry, and at
-least 8 GiB of free RAM for the VM.
+least 6 GiB of free RAM for the VM.
 
 ```bash
 git clone https://github.com/sporestudio/k5g.git
