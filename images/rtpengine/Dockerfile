@@ -4,7 +4,7 @@
 # why we package it instead of using an upstream image.
 
 # Base image pinned by digest: a tag can be moved, a digest cannot.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 # Exact Debian package version, security revision included. When Debian
 # replaces it with a newer revision, the old one leaves the mirror and this
